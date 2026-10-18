@@ -1,0 +1,60 @@
+"""Functional tests for splent_feature_explore (ported from uvlhub's explore
+tests, with the search service stubbed instead of the Elasticsearch client)."""
+
+from unittest.mock import patch
+
+from splent_io.splent_feature_explore.services import UvlhubSearchService
+
+HIT = {"type": "dataset", "title": "Pizza models", "dataset_id": 1}
+
+
+def test_explore_page_lists_the_publication_types(test_client):
+    body = test_client.get("/explore").data.decode()
+
+    assert "Conference Paper" in body
+    assert "explore.bundle.js" in body
+
+
+def test_api_search_passes_every_filter(test_client):
+    with patch.object(UvlhubSearchService, "search", return_value=([HIT], 1)) as search:
+        response = test_client.get(
+            "/api/v1/search?q=pizza&publication_type=book&sorting=oldest&tags=a,%20b"
+            "&date_from=2024-01-01&features_min=3&features_max=x&models_min=1&year=2024"
+            "&only_with_authors=true&page=2&size=5"
+        )
+
+    assert response.get_json() == {"results": [HIT], "total": 1, "page": 2, "size": 5}
+    kwargs = search.call_args.kwargs
+    assert kwargs["query"] == "pizza" and kwargs["tags"] == ["a", "b"]
+    assert kwargs["features_min"] == 3 and kwargs["features_max"] is None
+    assert kwargs["year"] == 2024 and kwargs["only_with_authors"] is True
+
+
+def test_legacy_search_endpoint(test_client):
+    with patch.object(UvlhubSearchService, "search", return_value=([HIT], 1)):
+        response = test_client.get("/search?q=pizza")
+
+    assert response.status_code == 200
+    assert "results" in response.get_json()
+
+
+def test_legacy_search_reports_an_engine_failure(test_client):
+    with patch.object(UvlhubSearchService, "search", side_effect=RuntimeError("down")):
+        response = test_client.get("/search?q=pizza")
+
+    assert response.status_code == 500
+    assert response.get_json() == {"error": "down"}
+
+
+def test_layout_has_the_explore_link_and_the_header_search(test_client):
+    body = test_client.get("/explore").data.decode()
+
+    assert 'class="menu-link active" href="/explore"' in body
+    assert 'id="kt_header_search"' in body
+    assert "header_search.js" in body
+    # Explore comes first in the sidebar, then Dashboard.
+    assert body.index(">Explore<") < body.index(">Dashboard<")
+
+
+def test_home_offers_explore_more_datasets(test_client):
+    assert b"Explore more datasets" in test_client.get("/").data

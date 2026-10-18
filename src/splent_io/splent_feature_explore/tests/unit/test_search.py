@@ -1,0 +1,104 @@
+"""The query uvlhub sends to Elasticsearch (ported from its elasticsearch
+tests, on a fake engine instead of a mocked client)."""
+
+from splent_io.splent_feature_explore.services import UvlhubSearchService
+
+
+def _query(fake_engine, **kwargs):
+    UvlhubSearchService(engine=fake_engine).search(
+        query=kwargs.pop("query", ""), **kwargs
+    )
+    return fake_engine.queries[-1]
+
+
+def _filters(body):
+    return body["query"]["bool"]["filter"]
+
+
+def test_human_readable_size_formats_bytes():
+    assert UvlhubSearchService._human_readable_size(0) == "0 B"
+    assert UvlhubSearchService._human_readable_size(1024) == "1.0 KB"
+    assert UvlhubSearchService._human_readable_size(None) == ""
+
+
+def test_date_range_filter_builds_bounds():
+    assert UvlhubSearchService._date_range_filter("2024-01-01", "2024-12-31") == [
+        {
+            "range": {
+                "created_at": {
+                    "gte": "2024-01-01T00:00:00Z",
+                    "lte": "2024-12-31T23:59:59Z",
+                }
+            }
+        }
+    ]
+    assert UvlhubSearchService._date_range_filter(None, None) == []
+    assert UvlhubSearchService._date_range_filter("not-a-date", None) == []
+
+
+def test_format_hit_humanises_date_and_size():
+    hit = {
+        "_source": {"created_at": "2024-05-01T10:30:00", "total_size_in_bytes": 2048}
+    }
+    source = UvlhubSearchService._format_hit(hit)
+    assert source["created_at"] == "01 May 2024, 10:30"
+    assert source["total_size_in_human_format"] == "2.0 KB"
+
+
+def test_an_empty_query_matches_everything_newest_first(fake_engine):
+    body = _query(fake_engine)
+    assert body["query"]["bool"]["must"] == [{"match_all": {}}]
+    assert body["sort"] == [{"created_at": {"order": "desc"}}]
+    assert body["from"] == 0 and body["size"] == 10
+
+
+def test_a_text_query_weights_title_and_filename(fake_engine):
+    must = _query(fake_engine, query="pizza")["query"]["bool"]["must"][0]["multi_match"]
+    assert must["query"] == "pizza"
+    assert "title^3" in must["fields"] and "filename^2" in must["fields"]
+
+
+def test_filters(fake_engine):
+    body = _query(
+        fake_engine,
+        publication_type="book",
+        tags=["a", "b"],
+        features_min=10,
+        models_max=3,
+        year=2024,
+        only_with_authors=True,
+        page=3,
+        size=5,
+    )
+    filters = _filters(body)
+    assert {"term": {"publication_type.keyword": "book"}} in filters
+    assert {"terms": {"tags.keyword": ["a", "b"]}} in filters
+    assert {"range": {"number_of_features": {"gte": 10}}} in filters
+    assert {"range": {"number_of_models": {"lte": 3}}} in filters
+    assert {
+        "range": {
+            "created_at": {"gte": "2024-01-01T00:00:00Z", "lte": "2024-12-31T23:59:59Z"}
+        }
+    } in filters
+    assert {"term": {"authors_is_anonymous": False}} in filters
+    assert body["from"] == 10 and body["size"] == 5
+
+
+def test_sorting(fake_engine):
+    assert _query(fake_engine, sorting="oldest")["sort"] == [
+        {"created_at": {"order": "asc"}}
+    ]
+    assert _query(fake_engine, sorting="most_liked")["sort"][0] == {
+        "net_likes": {"order": "desc", "missing": "_last"}
+    }
+
+
+def test_search_returns_formatted_hits_and_total():
+    from conftest import FakeEngine  # noqa: E402 - the tests' own helper
+
+    engine = FakeEngine(hits=[{"title": "A", "total_size_in_bytes": 0}], total=7)
+    results, total = UvlhubSearchService(engine=engine).search(query="")
+    assert total == 7
+    assert results == [
+        {"title": "A", "total_size_in_bytes": 0, "total_size_in_human_format": "0 B"}
+    ]
