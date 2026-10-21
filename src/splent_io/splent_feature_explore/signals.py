@@ -40,7 +40,9 @@ def on_dataset_published(sender, dataset, **kwargs):
 @connect_signal("dataset-updated", "splent_feature_explore")
 def on_dataset_updated(sender, dataset, **kwargs):
     # The files too: an edit can be the one that publishes a draft.
-    _quietly(lambda: _service().index_dataset_and_hubfiles(dataset), f"dataset {dataset.id}")
+    _quietly(
+        lambda: _service().index_dataset_and_hubfiles(dataset), f"dataset {dataset.id}"
+    )
 
 
 @connect_signal("dataset-deleted", "splent_feature_explore")
