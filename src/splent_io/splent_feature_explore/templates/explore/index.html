@@ -249,10 +249,12 @@
         </div>
         [[/authors_is_anonymous]]
 
-        <!-- Description -->
+        <!-- Description: the one field that is markup. Every Mustache tag
+             here escapes what it draws, and scripts.js fills this slot from
+             the description the API cleaned. -->
         <div class="row mb-2">
           <div class="col-12">
-            <p class="card-text">[[{description}]]</p>
+            <div class="card-text" data-result-description></div>
           </div>
         </div>
 
@@ -305,7 +307,7 @@
               </div>
               <button type="button"
                       class="btn btn-sm btn-icon btn-light flex-shrink-0"
-                      onclick="copyText('dataset_doi_[[id]]')"
+                      data-copy-target="dataset_doi_[[id]]"
                       data-bs-toggle="tooltip" title="Copy DOI">
                 <i class="ki-duotone ki-copy fs-4"></i>
               </button>

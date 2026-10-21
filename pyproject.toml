@@ -9,7 +9,9 @@ readme = "README.md"
 requires-python = ">=3.13"
 
 dependencies = [
-
+    # sanitize_html, which cleans the descriptions the search answers with,
+    # came in 1.20.0.
+    "splent_framework>=1.20.0",
 ]
 
 [tool.setuptools]

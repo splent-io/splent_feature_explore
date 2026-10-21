@@ -247,7 +247,13 @@ function renderResults(results, append = false) {
         } else if (result.type === 'hubfile') {
             html = Mustache.render(hubfileTemplate, result);
         }
-        container.insertAdjacentHTML('beforeend', html);
+        // Mustache escaped every value it drew, so the card holds no
+        // stored markup until its description slot is filled below.
+        const card = document.createElement('template');
+        card.innerHTML = html;
+        const slot = card.content.querySelector('[data-result-description]');
+        if (slot) fillDescription(slot, result.description);
+        container.appendChild(card.content);
     });
 
     // Reprocesar iconos Keen
@@ -259,6 +265,16 @@ function renderResults(results, append = false) {
     document.querySelectorAll('[data-bs-toggle="tooltip"]').forEach(el => {
         new bootstrap.Tooltip(el);
     });
+}
+
+// A dataset's description is the one stored value drawn as markup. The API
+// cleans it with the framework's sanitize_html, the allowlist the rich_text
+// filter of the dataset pages uses, and it is parsed here in a document of
+// its own, where no script runs and nothing loads, before its nodes move
+// into the card. Scripts parsed that way never run, even once moved.
+function fillDescription(slot, html) {
+    const parsed = new DOMParser().parseFromString(html || '', 'text/html');
+    slot.replaceChildren(...parsed.body.childNodes);
 }
 
 // --- Skeleton loaders -------------------------------------------------

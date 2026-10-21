@@ -10,6 +10,8 @@ queried.
 import logging
 from datetime import datetime
 
+from splent_framework.rich_text import sanitize_html
+
 from splent_io.splent_feature_elasticsearch.services import ElasticsearchService
 
 logger = logging.getLogger(__name__)
@@ -411,8 +413,18 @@ class UvlhubSearchService:
 
     @staticmethod
     def _format_hit(hit):
-        """Formats an Elasticsearch hit with human-readable dates and sizes."""
+        """Formats an Elasticsearch hit with human-readable dates and sizes.
+
+        A dataset's description is stored HTML, and the explore page draws
+        it as markup, so it leaves here cleaned by the framework's
+        sanitize_html, the rich_text filter's allowlist. It is cleaned as it
+        is served rather than as it is indexed, so an index built before the
+        description was cleaned on saving answers with clean bodies too.
+        """
         source = hit["_source"]
+
+        if source.get("description"):
+            source["description"] = str(sanitize_html(source["description"]))
 
         if "created_at" in source:
             try:

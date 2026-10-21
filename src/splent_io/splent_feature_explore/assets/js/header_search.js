@@ -17,6 +17,65 @@ document.addEventListener('DOMContentLoaded', function () {
     }
 });
 
+// An element with these classes and, when given, this text. The text goes
+// in as text, so a stored title never becomes markup.
+function headerSearchElement(tag, className, text) {
+    const node = document.createElement(tag);
+    node.className = className;
+    if (text !== undefined) node.textContent = text;
+    return node;
+}
+
+// One row of the results, built from elements rather than from markup,
+// since its title and subtitle are stored values.
+function headerSearchRow(item) {
+    const title = item.title || item.filename || item.content || "Untitled";
+    const icon = item.type === "dataset" ? "ki-folder" : "ki-file";
+
+    const href = item.type === "dataset"
+        ? (item.dataset_doi ? `/doi/${item.dataset_doi}` : "#")
+        : (item.url || "#");
+
+    let subtitle = "";
+    if (item.type === "dataset") {
+        if (item.dataset_doi) {
+            subtitle = `DOI: ${item.dataset_doi}`;
+        } else if (item.dataset_id) {
+            subtitle = `Dataset ID: ${item.dataset_id}`;
+        } else {
+            subtitle = "Dataset";
+        }
+    } else {
+        // File -> belongs to a dataset
+        if (item.dataset_title) {
+            subtitle = `Belongs to dataset: ${item.dataset_title}`;
+        } else if (item.dataset_doi) {
+            subtitle = `Belongs to dataset: ${item.dataset_doi}`;
+        } else if (item.dataset_id) {
+            subtitle = `Belongs to dataset: ${item.dataset_id}`;
+        } else {
+            subtitle = "File";
+        }
+    }
+
+    const glyph = headerSearchElement("i", `ki-duotone ${icon} fs-2 text-primary`);
+    glyph.append(headerSearchElement("span", "path1"), headerSearchElement("span", "path2"));
+    const label = headerSearchElement("span", "symbol-label bg-light");
+    label.append(glyph);
+    const symbol = headerSearchElement("div", "symbol symbol-40px me-4");
+    symbol.append(label);
+
+    const link = headerSearchElement("a", "fs-6 text-gray-800 text-hover-primary fw-semibold", title);
+    link.setAttribute("href", href);
+    const text = headerSearchElement("div", "d-flex flex-column");
+    text.append(link);
+    if (subtitle) text.append(headerSearchElement("span", "fs-7 text-muted fw-semibold", subtitle));
+
+    const row = headerSearchElement("div", "d-flex align-items-center mb-5");
+    row.append(symbol, text);
+    return row;
+}
+
 document.addEventListener("DOMContentLoaded", function () {
     const input = document.querySelector('[data-kt-search-element="input"]');
     if (!input) return;
@@ -64,53 +123,7 @@ document.addEventListener("DOMContentLoaded", function () {
 
                         let resultsArray = Array.isArray(data.results[0]) ? data.results[0] : data.results;
 
-                        resultsContainer.innerHTML = "";
-                        for (const item of resultsArray) {
-                            const title = item.title || item.filename || item.content || "Untitled";
-                            const icon = item.type === "dataset" ? "ki-folder" : "ki-file";
-
-                            const href = item.type === "dataset"
-                                ? (item.dataset_doi ? `/doi/${item.dataset_doi}` : "#")
-                                : (item.url || "#");
-
-                            let subtitle = "";
-                            if (item.type === "dataset") {
-                                if (item.dataset_doi) {
-                                    subtitle = `DOI: ${item.dataset_doi}`;
-                                } else if (item.dataset_id) {
-                                    subtitle = `Dataset ID: ${item.dataset_id}`;
-                                } else {
-                                    subtitle = "Dataset";
-                                }
-                            } else {
-                                // File -> belongs to a dataset
-                                if (item.dataset_title) {
-                                    subtitle = `Belongs to dataset: ${item.dataset_title}`;
-                                } else if (item.dataset_doi) {
-                                    subtitle = `Belongs to dataset: ${item.dataset_doi}`;
-                                } else if (item.dataset_id) {
-                                    subtitle = `Belongs to dataset: ${item.dataset_id}`;
-                                } else {
-                                    subtitle = "File";
-                                }
-                            }
-
-                            resultsContainer.innerHTML += `
-                                <div class="d-flex align-items-center mb-5">
-                                    <div class="symbol symbol-40px me-4">
-                                        <span class="symbol-label bg-light">
-                                            <i class="ki-duotone ${icon} fs-2 text-primary">
-                                                <span class="path1"></span><span class="path2"></span>
-                                            </i>
-                                        </span>
-                                    </div>
-                                    <div class="d-flex flex-column">
-                                        <a href="${href}" class="fs-6 text-gray-800 text-hover-primary fw-semibold">${title}</a>
-                                        ${subtitle ? `<span class="fs-7 text-muted fw-semibold">${subtitle}</span>` : ""}
-                                    </div>
-                                </div>
-                            `;
-                        }
+                        resultsContainer.replaceChildren(...resultsArray.map(headerSearchRow));
 
                     } else {
                         resultsWrapper.classList.add("d-none");
