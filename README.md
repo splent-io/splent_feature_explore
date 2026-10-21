@@ -14,6 +14,17 @@ product starts. What this feature provides and requires is listed in the
 splent feature:add splent_feature_explore
 ```
 
+## What it adds to other pages
+
+- The "Explore" link at the top of the sidebar (`layout.sidebar.top`).
+- The header search box and its script (`layout.header.menu`,
+  `layout.scripts`).
+- The "Explore more datasets" link under the top datasets of the home page,
+  in the `dataset.home.actions` slot that dataset's home section opens. The
+  section names no explore page itself, so it shows no link in a product
+  without this feature. The link's text has a Spanish translation in this
+  feature's own catalog.
+
 ## Develop
 
 ```bash

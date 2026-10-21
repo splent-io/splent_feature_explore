@@ -41,10 +41,10 @@ routes     = ["/api/v1/search", "/explore", "/search"]
 blueprints = ["explore_bp"]
 models     = []
 commands   = ["reindex", "reset"]
-hooks      = ["layout.header.menu", "layout.scripts", "layout.sidebar.top"]
+hooks      = ["dataset.home.actions", "layout.header.menu", "layout.scripts", "layout.sidebar.top"]
 services   = ["UvlhubSearchService"]
 signals    = []
-translations = []
+translations = ["es"]
 docker     = []
 
 [tool.splent.contract.provides.commands_help]
@@ -58,9 +58,9 @@ signals  = ["dataset-deleted", "dataset-published", "dataset-rated", "dataset-up
 
 [tool.splent.contract.extensible]
 services  = ["UvlhubSearchService"]
-templates = ["explore/index.html", "hooks/header_search.html"]
+templates = ["explore/index.html", "hooks/header_search.html", "hooks/home_explore_more.html"]
 models    = []
-hooks     = ["layout.header.menu", "layout.scripts", "layout.sidebar.top"]
+hooks     = ["dataset.home.actions", "layout.header.menu", "layout.scripts", "layout.sidebar.top"]
 routes    = true
 
 # ── Configuration ─────────────────────────────────────────────────────────────

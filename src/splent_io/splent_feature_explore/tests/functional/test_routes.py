@@ -3,6 +3,9 @@ tests, with the search service stubbed instead of the Elasticsearch client)."""
 
 from unittest.mock import patch
 
+import pytest
+from splent_framework.hooks.template_hooks import get_template_hooks
+
 from splent_io.splent_feature_explore.services import UvlhubSearchService
 
 HIT = {"type": "dataset", "title": "Pizza models", "dataset_id": 1}
@@ -56,10 +59,46 @@ def test_layout_has_the_explore_link_and_the_header_search(test_client):
     assert body.index(">Explore<") < body.index(">Dashboard<")
 
 
+EXPLORE_MORE = '<a href="/explore" class="btn btn-primary datasets-home-explore">'
+
+
+@pytest.fixture
+def spanish(test_client, monkeypatch):
+    """The test client, reading the pages in Spanish."""
+    app = test_client.application
+    supported = list(app.config.get("BABEL_SUPPORTED_LOCALES") or ["en"])
+    monkeypatch.setitem(app.config, "BABEL_SUPPORTED_LOCALES", [*supported, "es"])
+    with test_client.session_transaction() as session:
+        session["locale"] = "es"
+    return test_client
+
+
 def test_home_offers_explore_more_datasets(test_client, make_user, make_dataset):
     # The link sits in dataset's top datasets section, which the home page
     # draws once there is a published dataset.
     with test_client.application.app_context():
         make_dataset(make_user())
 
-    assert b"Explore more datasets" in test_client.get("/").data
+    body = test_client.get("/").data.decode()
+
+    assert EXPLORE_MORE in body
+    assert "Explore more datasets" in body
+
+
+def test_the_explore_link_is_in_the_slot_dataset_opens_for_it():
+    # dataset's home section names no explore page: this feature puts the
+    # link in the slot under the list.
+    from splent_io.splent_feature_explore.hooks import explore_more_datasets
+
+    assert explore_more_datasets in get_template_hooks("dataset.home.actions")
+
+
+def test_the_explore_link_speaks_spanish(spanish, make_user, make_dataset):
+    # The catalog that translates it is this feature's own.
+    with spanish.application.app_context():
+        make_dataset(make_user())
+
+    body = spanish.get("/").data.decode()
+
+    assert EXPLORE_MORE in body
+    assert "Explorar más datasets" in body
