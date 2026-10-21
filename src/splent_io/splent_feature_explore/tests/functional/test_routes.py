@@ -56,5 +56,10 @@ def test_layout_has_the_explore_link_and_the_header_search(test_client):
     assert body.index(">Explore<") < body.index(">Dashboard<")
 
 
-def test_home_offers_explore_more_datasets(test_client):
+def test_home_offers_explore_more_datasets(test_client, make_user, make_dataset):
+    # The link sits in dataset's top datasets section, which the home page
+    # draws once there is a published dataset.
+    with test_client.application.app_context():
+        make_dataset(make_user())
+
     assert b"Explore more datasets" in test_client.get("/").data
