@@ -278,8 +278,11 @@ def test_a_file_result_draws_its_dataset_title_escaped(test_client, tmp_path):
 # ── The header search ───────────────────────────────────────────────────────
 
 # Runs header_search.js against a stand-in for the page that records every
-# string given to innerHTML, answers /search with the hits in argv[3], and
-# prints what the results list holds once the reader has typed.
+# string given to innerHTML, answers /search with the hits in argv[3] (with
+# "pair" in argv[4], as the hits and their total, the way /search does), and
+# prints what the results list holds once the reader has typed and whether
+# the page says nothing was found. feather is a stand-in too, whose icons
+# are a marked SVG.
 _HEADER_SEARCH_HARNESS = r"""
 const fs = require("fs");
 const vm = require("vm");
@@ -322,25 +325,34 @@ class FakeElement {
 
 const input = new FakeElement("input");
 input.value = "";
-const elements = {
-    '[data-kt-search-element="input"]': input,
-    '[data-kt-search-element="results"]': new FakeElement("div"),
-    '[data-kt-search-element="results"] .scroll-y': new FakeElement("div"),
-    '[data-kt-search-element="empty"]': new FakeElement("div"),
+const parts = {
+    "[data-search-input]": input,
+    "[data-search-results]": new FakeElement("div"),
+    "[data-search-list]": new FakeElement("div"),
+    "[data-search-empty]": new FakeElement("div"),
 };
+const search = new FakeElement("div");
+search.querySelector = (selector) => parts[selector] || null;
 const listeners = {};
 const document = {
     createElement: (tag) => new FakeElement(tag),
     addEventListener: (type, fn) => (listeners[type] = listeners[type] || []).push(fn),
-    querySelector: (selector) => elements[selector] || null,
+    querySelector: (selector) => (selector === "[data-search]" ? search : null),
     getElementById: () => null,
 };
+const feather = { icons: {} };
+for (const name of ["folder", "file"]) {
+    feather.icons[name] = { toSvg: () => `<svg data-icon="${name}"></svg>` };
+}
 const hits = JSON.parse(fs.readFileSync(process.argv[3], "utf8"));
 const context = vm.createContext({
     document,
-    window: {},
+    window: { feather, location: { assign() {} }, addEventListener() {} },
     console: { log() {}, error() {} },
-    fetch: async () => ({ ok: true, json: async () => ({ results: hits }) }),
+    fetch: async () => ({
+        ok: true,
+        json: async () => ({ results: process.argv[4] === "pair" ? [hits, hits.length] : hits }),
+    }),
     setTimeout: (fn) => { fn(); return 0; },
     clearTimeout() {},
     AbortController,
@@ -350,18 +362,19 @@ vm.runInContext(fs.readFileSync(process.argv[2], "utf8"), context);
 input.value = "models";
 (input.listeners.input || []).forEach((fn) => fn({ target: input }));
 setImmediate(() => setImmediate(() => setImmediate(() => {
-    const list = elements['[data-kt-search-element="results"] .scroll-y'];
-    process.stdout.write(JSON.stringify({ markup, rows: list.childNodes }));
+    const list = parts["[data-search-list]"];
+    const empty = !parts["[data-search-empty]"].classList.contains("d-none");
+    process.stdout.write(JSON.stringify({ markup, rows: list.childNodes, empty }));
 })));
 """
 
 
-def _header_search(tmp_path, *hits):
+def _header_search(tmp_path, *hits, answer="list"):
     harness = tmp_path / "harness.js"
     harness.write_text(_HEADER_SEARCH_HARNESS)
     data = tmp_path / "hits.json"
     data.write_text(json.dumps(list(hits)))
-    return json.loads(_run_node(harness, HEADER_SEARCH_JS, data))
+    return json.loads(_run_node(harness, HEADER_SEARCH_JS, data, answer))
 
 
 def _walk(node):
@@ -379,15 +392,36 @@ def _text(node):
 def test_the_header_search_draws_stored_titles_as_text(tmp_path):
     drawn = _header_search(tmp_path, DATASET_HIT, HUBFILE_HIT)
 
-    # No stored value went in as markup.
-    for value in drawn["markup"]:
-        for field in (TITLE, "zzts", "zzto", "zztj"):
-            assert field not in value
+    # No stored value went in as markup: the only markup is feather's icons.
+    assert drawn["markup"] == [
+        '<svg data-icon="folder"></svg>',
+        '<svg data-icon="file"></svg>',
+    ]
     dataset_row, file_row = drawn["rows"]
+    # Each row is one link, a dropdown item the arrow keys reach, with the
+    # title as its first line.
     links = [node for node in _walk(dataset_row) if node.get("tag") == "a"]
-    assert [_text(link) for link in links] == [TITLE]
-    assert links[0]["attributes"]["href"] == "/doi/10.1234/stored"
+    assert links == [dataset_row]
+    assert "dropdown-item" in dataset_row["class"].split()
+    assert dataset_row["attributes"]["href"] == "/doi/10.1234/stored"
+    text = dataset_row["children"][1]
+    assert _text(text["children"][0]) == TITLE
     assert "DOI: 10.1234/stored" in _text(dataset_row)
     assert f"Belongs to dataset: {TITLE}" in _text(file_row)
     tags = {node.get("tag") for row in drawn["rows"] for node in _walk(row)}
     assert not tags & {"img", "script"}
+
+
+def test_the_header_search_reads_the_pair_search_answers_with(tmp_path):
+    # /search sends the hits and their total as a pair, so an answer with
+    # no hits is still a list of two, and the page has to say nothing was
+    # found rather than show an empty list.
+    drawn = _header_search(tmp_path, answer="pair")
+
+    assert drawn["rows"] == []
+    assert drawn["empty"] is True
+
+    drawn = _header_search(tmp_path, DATASET_HIT, answer="pair")
+
+    assert len(drawn["rows"]) == 1
+    assert drawn["empty"] is False

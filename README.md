@@ -14,16 +14,36 @@ product starts. What this feature provides and requires is listed in the
 splent feature:add splent_feature_explore
 ```
 
+## Menus
+
+explore registers one entry in the framework's menu registry.
+
+| Key | Section | Order | Icon | Opens | Shown to |
+|-----|---------|-------|------|-------|----------|
+| `explore` | `site` | 10 | `search` | `/explore` | Everyone |
+
+A product hides or reorders it by key in its `[tool.splent.layout.menu]`.
+The shell draws it; explore adds no sidebar hook of its own.
+
 ## What it adds to other pages
 
-- The "Explore" link at the top of the sidebar (`layout.sidebar.top`).
+- Its stylesheet, for the header search and the explore page
+  (`layout.head.css`).
 - The header search box and its script (`layout.header.menu`,
-  `layout.scripts`).
+  `layout.scripts`). The box is a Bootstrap dropdown: it lists the
+  datasets and files `/search` finds as the reader types, and the arrow
+  keys go from the box to the results and back. Its icons are feather's,
+  which the application shell brings.
 - The "Explore more datasets" link under the top datasets of the home page,
   in the `dataset.home.actions` slot that dataset's home section opens. The
   section names no explore page itself, so it shows no link in a product
   without this feature. The link's text has a Spanish translation in this
   feature's own catalog.
+
+The explore page extends `shell('app')`, so a product that points the
+application shell at another layout (`SPLENT_SHELL_APP`) moves it with it.
+The ORCID iD icon of its results ships with the feature, in
+`assets/vendor/orcid`.
 
 ## Develop
 

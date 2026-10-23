@@ -1,4 +1,4 @@
-﻿{% extends "base_template.html" %}
+{% extends shell('app') %}
 {% set title = "Explore" %}
 
 {% block breadcrumb %}
@@ -22,21 +22,16 @@
           {% include "dataset/_dataset_skeleton_card.html" %}
       </template>
 
-      <!--begin::Empty State-->
-      <div id="no-results" class="text-center d-none mt-5" data-kt-search-element="empty">
-          <div class="pt-10 pb-10">
-              <i class="ki-duotone ki-search-list fs-4x opacity-50">
-                  <span class="path1"></span>
-                  <span class="path2"></span>
-                  <span class="path3"></span>
-              </i>
+      <!-- Empty state -->
+      <div id="no-results" class="text-center d-none mt-5">
+          <div class="py-5">
+              <i class="explore-empty-icon text-muted opacity-50" data-feather="search"></i>
           </div>
-          <div class="pb-15 fw-semibold">
-              <h3 class="text-gray-600 fs-5 mb-2">No results found</h3>
-              <div class="text-muted fs-7">Please try again with a different query</div>
+          <div class="pb-5 fw-semibold">
+              <h3 class="fs-5 text-muted mb-2">No results found</h3>
+              <div class="text-muted small">Please try again with a different query</div>
           </div>
       </div>
-      <!--end::Empty State-->
   </div>
 
   <!-- Filters -->
@@ -94,11 +89,9 @@
                     <input id="filter-date-to" type="date" class="form-control" />
                   </div>
                 </div>
-                <div id="date-error" class="text-danger small mt-1 d-none">âš ï¸ End date must be after start date</div>
-              </div>
-
-              <div id="date-error" class="text-danger small mt-1 d-none">
-                âš ï¸ End date must be after start date
+                <div id="date-error" class="text-danger small mt-1 d-none">
+                  <i class="explore-icon" data-feather="alert-triangle"></i> End date must be after start date
+                </div>
               </div>
 
               <!-- Filter: number of features -->
@@ -177,7 +170,8 @@
 
 </div>
 
-<!-- Mustache template -->
+<!-- Mustache templates. [[& icons.name]] draws a feather icon unescaped:
+     scripts.js passes feather's own SVG under icons, never a stored value. -->
 <script id="result-template" type="x-tmpl-mustache">
 <div class="row">
   <div class="col-12 mb-5">
@@ -199,8 +193,8 @@
           [[created_at]]
           [[#dataset_doi]]
           <span class="ms-3" title="Community rating">
-            <i class="ki-duotone ki-like fs-5 align-middle"><span class="path1"></span><span class="path2"></span></i>[[likes]]
-            <i class="ki-duotone ki-dislike fs-5 align-middle ms-2"><span class="path1"></span><span class="path2"></span></i>[[dislikes]]
+            [[& icons.like]] [[likes]]
+            <span class="ms-2">[[& icons.dislike]]</span> [[dislikes]]
           </span>
           [[/dataset_doi]]
         </p>
@@ -219,11 +213,7 @@
             <ul class="list-unstyled mb-0" style="font-size: 0.85rem;">
               [[#authors]]
               <li class="d-flex align-items-center mb-1" style="line-height: 1.2;">
-                
-                <i class="ki-duotone ki-user">
-                <span class="path1"></span>
-                <span class="path2"></span>
-                </i> &nbsp;
+                [[& icons.author]] &nbsp;
 
                 <span class="me-2">[[name]]</span>
                 [[#affiliation]]
@@ -238,7 +228,7 @@
                    data-bs-toggle="tooltip"
                    data-bs-placement="top"
                    title="ORCID: [[orcid]]">
-                  <img src="{{ url_for('static', filename='media/logos/orcid.svg') }}"
+                  <img src="{{ url_for('explore.assets', subfolder='vendor', filename='orcid/orcid-id.svg') }}"
                        alt="ORCID" class="me-1" width="14" height="14" />
                 </a>
                 [[/orcid]]
@@ -271,23 +261,14 @@
         <div class="row mt-4">
           <div class="col-12">
             <a href="[[url]]"
-               class="btn btn-outline-secondary btn-xs me-2 d-inline-flex align-items-center"
-               style="font-size: 0.75rem; padding: 0.25rem 0.5rem; border-radius: 4px;">
-              <i class="ki-duotone ki-eye">
-                <span class="path1"></span>
-                <span class="path2"></span>
-                <span class="path3"></span>
-              </i>
+               class="btn btn-sm btn-outline-secondary explore-result-button me-2 d-inline-flex align-items-center gap-1">
+              [[& icons.view]]
               View
             </a>
 
             <a href="/datasets/download/[[id]]"
-               class="btn btn-outline-secondary btn-xs d-inline-flex align-items-center"
-               style="font-size: 0.75rem; padding: 0.25rem 0.5rem; border-radius: 4px;">
-               <i class="ki-duotone ki-folder-down">
-                <span class="path1"></span>
-                <span class="path2"></span>
-               </i>
+               class="btn btn-sm btn-outline-secondary explore-result-button d-inline-flex align-items-center gap-1">
+              [[& icons.download]]
               Download ([[total_size_in_human_format]])
             </a>
           </div>
@@ -297,7 +278,7 @@
         <div class="row mt-3">
           <div class="col-12">
             <div class="d-flex align-items-center flex-nowrap gap-2">
-              <div class="doi-pill d-inline-flex align-items-stretch flex-grow-1 min-w-0">
+              <div class="doi-pill explore-doi d-inline-flex align-items-stretch flex-grow-1">
                 <span class="doi-pill-label px-2 rounded-start">DOI</span>
                 <a href="[[url]]" target="_blank"
                    class="doi-pill-value px-2 rounded-end text-truncate flex-grow-1"
@@ -306,13 +287,14 @@
                 </a>
               </div>
               <button type="button"
-                      class="btn btn-sm btn-icon btn-light flex-shrink-0"
+                      class="btn btn-sm btn-light flex-shrink-0"
                       data-copy-target="dataset_doi_[[id]]"
-                      data-bs-toggle="tooltip" title="Copy DOI">
-                <i class="ki-duotone ki-copy fs-4"></i>
+                      data-bs-toggle="tooltip" title="Copy DOI" aria-label="Copy DOI">
+                [[& icons.copy]]
               </button>
               <button type="button"
-                      class="btn btn-sm btn-icon btn-light flex-shrink-0 dataset-qr-trigger"
+                      class="btn btn-sm btn-light flex-shrink-0 dataset-qr-trigger"
+                      aria-label="Show QR"
                       data-dataset-id="[[id]]"
                       data-doi-url="[[url]]"
                       data-bs-toggle="tooltip" title="Show QR">
@@ -366,23 +348,14 @@
         <!-- Botones: View / Download -->
         <div class="mt-3">
           <a href="[[url]]"
-             class="btn btn-outline-secondary btn-xs me-2 d-inline-flex align-items-center"
-             style="font-size: 0.75rem; padding: 0.25rem 0.5rem; border-radius: 4px;">
-            <i class="ki-duotone ki-eye">
-              <span class="path1"></span>
-              <span class="path2"></span>
-              <span class="path3"></span>
-            </i>
+             class="btn btn-sm btn-outline-secondary explore-result-button me-2 d-inline-flex align-items-center gap-1">
+            [[& icons.view]]
             View
           </a>
 
           <a href="/hubfiles/download/[[id]]"
-             class="btn btn-outline-secondary btn-xs d-inline-flex align-items-center"
-             style="font-size: 0.75rem; padding: 0.25rem 0.5rem; border-radius: 4px;">
-            <i class="ki-duotone ki-folder-down">
-              <span class="path1"></span>
-              <span class="path2"></span>
-            </i>
+             class="btn btn-sm btn-outline-secondary explore-result-button d-inline-flex align-items-center gap-1">
+            [[& icons.download]]
             Download ([[size_in_human_format]])
           </a>
         </div>
@@ -397,6 +370,6 @@
 {% endblock %}
 
 {% block scripts %}
-<script src="{{ url_for('explore.assets', subfolder='dist', filename='explore.bundle.js') }}"></script>
+<script src="{{ url_for('explore.assets', subfolder='dist', filename='explore.bundle.js') }}" nonce="{{ csp_nonce() }}"></script>
 {% endblock %}
 

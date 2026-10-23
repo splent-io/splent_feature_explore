@@ -12,8 +12,10 @@ license-files = ["COPYING", "COPYING.LESSER"]
 
 dependencies = [
     # sanitize_html, which cleans the descriptions the search answers with,
-    # came in 1.20.0.
-    "splent_framework>=1.20.0",
+    # came in 1.20.0, and so did shell(), which the explore page extends.
+    # The site section the Explore entry of the menu registry goes in
+    # arrived in 1.21.0.
+    "splent_framework>=1.21.0",
 ]
 
 [tool.setuptools]
@@ -43,7 +45,7 @@ routes     = ["/api/v1/search", "/explore", "/search"]
 blueprints = ["explore_bp"]
 models     = []
 commands   = ["reindex", "reset"]
-hooks      = ["dataset.home.actions", "layout.header.menu", "layout.scripts", "layout.sidebar.top"]
+hooks      = ["dataset.home.actions", "layout.head.css", "layout.header.menu", "layout.scripts"]
 services   = ["UvlhubSearchService"]
 signals    = []
 translations = ["es"]
@@ -62,7 +64,7 @@ signals  = ["dataset-deleted", "dataset-published", "dataset-rated", "dataset-up
 services  = ["UvlhubSearchService"]
 templates = ["explore/index.html", "hooks/header_search.html", "hooks/home_explore_more.html"]
 models    = []
-hooks     = ["dataset.home.actions", "layout.header.menu", "layout.scripts", "layout.sidebar.top"]
+hooks     = ["dataset.home.actions", "layout.head.css", "layout.header.menu", "layout.scripts"]
 routes    = true
 
 # ── Configuration ─────────────────────────────────────────────────────────────

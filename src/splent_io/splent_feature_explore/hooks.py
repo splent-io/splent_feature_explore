@@ -1,32 +1,25 @@
 """Template hooks for splent_feature_explore.
 
-- layout.sidebar.top: uvlhub's "Explore" link, first in the sidebar,
+- layout.head.css: explore's stylesheet, for the header search and the
+  filters of the explore page,
 - layout.header.menu: the header search box,
 - layout.scripts: its script, which asks /search as the reader types,
 - dataset.home.actions: the "Explore more datasets" link under the top
   datasets of the home page, a slot dataset opens for the features above it.
+
+The "Explore" entry of the sidebar is no hook: init_feature registers it in
+the framework's menu registry, and the shell draws it.
 """
 
-from flask import render_template, request, url_for
-
+from flask import render_template, url_for
+from markupsafe import Markup
 from splent_framework.hooks.template_hooks import register_template_hook
+from splent_framework.managers.security_headers_manager import csp_nonce
 
 
-def explore_sidebar_link():
-    active = "active" if request.endpoint == "explore.index" else ""
-    return f"""
-    <div class="menu-item">
-        <a class="menu-link {active}" href="{url_for("explore.index")}">
-            <span class="menu-icon">
-                <i class="ki-duotone ki-magnifier fs-2">
-                    <span class="path1"></span>
-                    <span class="path2"></span>
-                </i>
-            </span>
-            <span class="menu-title">Explore</span>
-        </a>
-    </div>
-    """
+def explore_stylesheet():
+    href = url_for("explore.assets", subfolder="css", filename="explore.css")
+    return Markup(f'<link rel="stylesheet" href="{href}">')
 
 
 def header_search():
@@ -39,10 +32,10 @@ def explore_more_datasets():
 
 def header_search_script():
     src = url_for("explore.assets", subfolder="js", filename="header_search.js")
-    return f'<script src="{src}"></script>'
+    return Markup(f'<script src="{src}" nonce="{csp_nonce()}"></script>')
 
 
-register_template_hook("layout.sidebar.top", explore_sidebar_link, order=10)
+register_template_hook("layout.head.css", explore_stylesheet)
 register_template_hook("layout.header.menu", header_search)
 register_template_hook("layout.scripts", header_search_script)
 register_template_hook("dataset.home.actions", explore_more_datasets)

@@ -49,14 +49,24 @@ def test_legacy_search_reports_an_engine_failure(test_client):
     assert response.get_json() == {"error": "down"}
 
 
-def test_layout_has_the_explore_link_and_the_header_search(test_client):
+def test_layout_has_the_header_search(test_client):
     body = test_client.get("/explore").data.decode()
 
-    assert 'class="menu-link active" href="/explore"' in body
-    assert 'id="kt_header_search"' in body
+    # A Bootstrap dropdown that stays open while the reader types in it.
+    search = body[body.index("data-search>") :]
+    assert 'data-bs-toggle="dropdown" data-bs-auto-close="outside"' in search
+    assert "data-search-input" in search
     assert "header_search.js" in body
-    # Explore comes first in the sidebar, then Dashboard.
-    assert body.index(">Explore<") < body.index(">Dashboard<")
+    assert "/explore/css/explore.css" in body
+
+
+def test_explore_draws_its_assets_from_the_feature(test_client):
+    body = test_client.get("/explore").data.decode()
+
+    assert "/explore/vendor/orcid/orcid-id.svg" in body
+    assert "media/logos/orcid.svg" not in body
+    assert test_client.get("/explore/vendor/orcid/orcid-id.svg").status_code == 200
+    assert test_client.get("/explore/css/explore.css").status_code == 200
 
 
 EXPLORE_MORE = '<a href="/explore" class="btn btn-primary datasets-home-explore">'

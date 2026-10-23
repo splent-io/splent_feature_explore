@@ -87,6 +87,29 @@ export function addTagToQuery(tag) {
     runSearch();
 }
 
+// The feather icons the result cards draw, by the name the templates use.
+// feather (AdminKit's app.js) replaced the page's icons once, as it was
+// parsed, so a card drawn later brings its own SVG: feather's markup, which
+// the [[& icons.name]] tags draw unescaped and which is never a stored value.
+// Without feather the cards go without icons.
+const RESULT_ICONS = {
+    like: 'thumbs-up',
+    dislike: 'thumbs-down',
+    author: 'user',
+    view: 'eye',
+    download: 'download',
+    copy: 'copy',
+};
+
+function resultIcons() {
+    const icons = {};
+    Object.entries(RESULT_ICONS).forEach(([key, name]) => {
+        const icon = window.feather && window.feather.icons[name];
+        icons[key] = icon ? icon.toSvg({ class: 'explore-icon', 'aria-hidden': 'true' }) : '';
+    });
+    return icons;
+}
+
 let currentPage = 1;
 const pageSize = 10;
 let isFetching = false;
@@ -237,15 +260,16 @@ function renderResults(results, append = false) {
 
     const datasetTemplate = document.getElementById('result-template').innerHTML;
     const hubfileTemplate = document.getElementById('hubfile-template').innerHTML;
+    const icons = resultIcons();
 
     results.forEach(result => {
         let html = '';
         if (result.type === 'dataset') {
             if (result.likes === undefined) result.likes = 0;
             if (result.dislikes === undefined) result.dislikes = 0;
-            html = Mustache.render(datasetTemplate, result);
+            html = Mustache.render(datasetTemplate, { ...result, icons });
         } else if (result.type === 'hubfile') {
-            html = Mustache.render(hubfileTemplate, result);
+            html = Mustache.render(hubfileTemplate, { ...result, icons });
         }
         // Mustache escaped every value it drew, so the card holds no
         // stored markup until its description slot is filled below.
@@ -256,15 +280,13 @@ function renderResults(results, append = false) {
         container.appendChild(card.content);
     });
 
-    // Reprocesar iconos Keen
-    if (typeof KTIcon !== 'undefined' && KTIcon.update) {
-        KTIcon.update();
+    // The shell started the tooltips the page had when it was parsed; the
+    // cards just drawn start theirs here, once each.
+    if (window.bootstrap) {
+        container.querySelectorAll('[data-bs-toggle="tooltip"]').forEach(el => {
+            bootstrap.Tooltip.getOrCreateInstance(el);
+        });
     }
-
-    // Reprocesar tooltips Bootstrap
-    document.querySelectorAll('[data-bs-toggle="tooltip"]').forEach(el => {
-        new bootstrap.Tooltip(el);
-    });
 }
 
 // A dataset's description is the one stored value drawn as markup. The API

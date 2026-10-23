@@ -19,3 +19,31 @@ msgstr ""
 #: src/splent_io/splent_feature_explore/templates/hooks/home_explore_more.html:8
 msgid "Explore more datasets"
 msgstr "Explorar más datasets"
+
+#: src/splent_io/splent_feature_explore/__init__.py:26
+msgid "Explore"
+msgstr "Explorar"
+
+#: src/splent_io/splent_feature_explore/templates/hooks/header_search.html:7
+msgid "Search"
+msgstr "Buscar"
+
+#: src/splent_io/splent_feature_explore/templates/hooks/header_search.html:14
+msgid "Search..."
+msgstr "Buscar..."
+
+#: src/splent_io/splent_feature_explore/templates/hooks/header_search.html:15
+msgid "Search datasets and files"
+msgstr "Buscar datasets y ficheros"
+
+#: src/splent_io/splent_feature_explore/templates/hooks/header_search.html:18
+msgid "Searching..."
+msgstr "Buscando..."
+
+#: src/splent_io/splent_feature_explore/templates/hooks/header_search.html:29
+msgid "No result found"
+msgstr "No se ha encontrado nada"
+
+#: src/splent_io/splent_feature_explore/templates/hooks/header_search.html:30
+msgid "Please try again with a different query"
+msgstr "Prueba con otra búsqueda"
