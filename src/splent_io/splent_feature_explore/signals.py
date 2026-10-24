@@ -50,3 +50,12 @@ def on_dataset_deleted(sender, dataset_id, **kwargs):
     _quietly(
         lambda: _service().delete_by_dataset_id(dataset_id), f"dataset {dataset_id}"
     )
+
+
+@connect_signal("dataset-withdrawn", "splent_feature_explore")
+def on_dataset_withdrawn(sender, dataset, **kwargs):
+    # Its DOI answers with a tombstone now, so the search finds it no more:
+    # neither the dataset nor its files (DL-2).
+    _quietly(
+        lambda: _service().delete_by_dataset_id(dataset.id), f"dataset {dataset.id}"
+    )

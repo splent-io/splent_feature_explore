@@ -12,6 +12,8 @@ from datetime import datetime
 
 from splent_framework.rich_text import sanitize_html
 
+from splent_io.splent_feature_dataset.access import DatasetAccessPolicy
+from splent_io.splent_feature_dataset.models import public_authors
 from splent_io.splent_feature_elasticsearch.services import ElasticsearchService
 
 logger = logging.getLogger(__name__)
@@ -117,17 +119,17 @@ class UvlhubSearchService:
     def index_dataset(self, dataset):
         from splent_io.splent_feature_factlabel.models import HubfileMetrics
 
-        if not dataset.ds_meta_data.dataset_doi:
+        # The index answers anyone, so it holds what anyone may read
+        # (dataset's access policy, DS-2): no drafts, nothing withdrawn.
+        if not DatasetAccessPolicy.is_public(dataset):
             logger.info(
-                "[SKIP] Dataset %s has no dataset_doi. Skipping indexing.", dataset.id
+                "[SKIP] Dataset %s is not public. Skipping indexing.", dataset.id
             )
             return
 
-        authors_text = (
-            " ".join(a.name for a in dataset.ds_meta_data.authors)
-            if not dataset.ds_meta_data.dataset_anonymous
-            else ""
-        )
+        # The authors every public output names: none for an anonymous one.
+        authors = public_authors(dataset)
+        authors_text = " ".join(a.name for a in authors)
         content = (
             f"{dataset.ds_meta_data.title} "
             f"{dataset.ds_meta_data.description} "
@@ -161,19 +163,15 @@ class UvlhubSearchService:
             "publication_doi": dataset.ds_meta_data.publication_doi,
             "dataset_doi": dataset.ds_meta_data.dataset_doi,
             "url": dataset.get_uvlhub_doi(),
-            "authors": (
-                [
-                    {
-                        "name": a.name,
-                        "affiliation": getattr(a, "affiliation", None),
-                        "orcid": getattr(a, "orcid", None),
-                    }
-                    for a in dataset.ds_meta_data.authors
-                ]
-                if not dataset.ds_meta_data.dataset_anonymous
-                else []
-            ),
-            "authors_is_anonymous": dataset.ds_meta_data.dataset_anonymous,
+            "authors": [
+                {
+                    "name": a.name,
+                    "affiliation": getattr(a, "affiliation", None),
+                    "orcid": getattr(a, "orcid", None),
+                }
+                for a in authors
+            ],
+            "authors_is_anonymous": dataset.is_anonymous(),
             "tags": (
                 [t.strip() for t in dataset.ds_meta_data.tags.split(",")]
                 if dataset.ds_meta_data.tags
@@ -208,9 +206,9 @@ class UvlhubSearchService:
         # uvlhub went through hubfile.feature_model; the file knows its dataset.
         dataset = hubfile.dataset
 
-        if not dataset or not dataset.ds_meta_data.dataset_doi:
+        if not DatasetAccessPolicy.is_public(dataset):
             logger.info(
-                "[SKIP] Hubfile %s skipped (no dataset or dataset has no DOI).",
+                "[SKIP] Hubfile %s skipped (its dataset is not public).",
                 hubfile.id,
             )
             return
