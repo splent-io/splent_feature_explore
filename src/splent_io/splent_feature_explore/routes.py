@@ -1,7 +1,7 @@
 from flask import jsonify, render_template, request
 
 from splent_io.splent_feature_dataset.models import PublicationType
-from splent_io.splent_feature_explore import explore_bp
+from splent_io.splent_feature_explore import explore_bp, facets
 
 
 @explore_bp.route("/explore", methods=["GET", "POST"])
@@ -14,6 +14,8 @@ def index():
     return render_template(
         "explore/index.html",
         publication_type_choices=publication_type_choices,
+        # The ranges the features that know the files offer (facets.py).
+        facets=facets.ranges(),
     )
 
 
@@ -59,10 +61,15 @@ def api_search():
                 return None
         return None
 
-    features_min = parse_int_or_none(request.args.get("features_min"))
-    features_max = parse_int_or_none(request.args.get("features_max"))
-    models_min = parse_int_or_none(request.args.get("models_min"))
-    models_max = parse_int_or_none(request.args.get("models_max"))
+    # <key>_min and <key>_max of each facet: features_min and models_min in
+    # uvlhub, as its clients send them.
+    ranges = {
+        facet.key: (
+            parse_int_or_none(request.args.get(f"{facet.key}_min")),
+            parse_int_or_none(request.args.get(f"{facet.key}_max")),
+        )
+        for facet in facets.ranges()
+    }
 
     if year:
         try:
@@ -81,10 +88,7 @@ def api_search():
         tags=tags_list,
         date_from=date_from,
         date_to=date_to,
-        features_min=features_min,
-        features_max=features_max,
-        models_min=models_min,
-        models_max=models_max,
+        ranges=ranges,
         year=year,
         only_with_authors=only_with_authors,
         page=page,

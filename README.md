@@ -53,6 +53,34 @@ indexed, and a withdrawn dataset leaves the index with its files when
 dataset sends `dataset-withdrawn`. The authors of a document are the ones
 `DataSet.public_authors()` names, none for an anonymous dataset.
 
+## What the page narrows by
+
+Besides the publication type, the tags, the dates and the authors, the
+explore page and `/api/v1/search` narrow by facets: whole numbers the index
+keeps on the documents, which the features that know the files register
+(`facets.py`), so explore names none of them. In uvlhub uvl registers the
+number of UVL models of a dataset (`models`) and the feature model of each
+file, and factlabel the number of features (`features`); a hub of another
+kind registers its own, or none, and its page shows no such range.
+
+```python
+from splent_io.splent_feature_explore.facets import register_facet
+
+register_facet(
+    "models", "Number of models", field="number_of_models",
+    dataset_value=lambda dataset: ..., order=20,
+)
+```
+
+A facet with a label is a range of the page, and the API takes its
+`<key>_min` and `<key>_max` (`features_min`, `models_max` in uvlhub, as its
+clients send them). One without a label only adds its value to the hits.
+The index gets the field of each facet when it is created (`index_body`),
+and a hit on a file names its type as hubfile's registry does
+(`type_label`, "UVL model" in uvlhub). A feature that registers a facet
+asks for this release or a later one; an older explore read factlabel's
+metrics itself.
+
 ## Develop
 
 ```bash

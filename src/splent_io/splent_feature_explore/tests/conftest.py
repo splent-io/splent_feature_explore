@@ -117,3 +117,14 @@ class FakeEngine:
 @pytest.fixture
 def fake_engine():
     return FakeEngine()
+
+
+@pytest.fixture
+def isolated_facets(monkeypatch):
+    """A facet registry of the test's own: the facets the product's
+    features registered (uvl, factlabel) are left out, and what the test
+    registers goes with it."""
+    from splent_io.splent_feature_explore import facets
+
+    monkeypatch.setattr(facets, "_facets", {})
+    return facets

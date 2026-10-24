@@ -37,7 +37,7 @@ cli_version = "1.25.1"
 # and provides.routes_manual (routes built from configuration at
 # registration time, which have no literal path to find in source).
 [tool.splent.contract]
-description = "uvlhub search: its Elasticsearch index of datasets and UVL files, the /explore page, /api/v1/search and the header search box"
+description = "The hub's search: an Elasticsearch index of datasets and their files, narrowed by the facets the features that know the files register, the /explore page, /api/v1/search and the header search box"
 archetype = "light"
 
 [tool.splent.contract.provides]
@@ -56,7 +56,7 @@ reindex = { usage = "", help = "Reindexes all datasets and hubfiles into the sea
 reset = { usage = "", help = "Deletes and recreates the search index, then reindexes all documents." }
 
 [tool.splent.contract.requires]
-features = ["dataset>=0.4.0", "elasticsearch", "factlabel", "hubfile", "rating"]
+features = ["dataset>=0.4.0", "elasticsearch", "hubfile", "rating"]
 env_vars = []
 signals  = ["dataset-deleted", "dataset-published", "dataset-rated", "dataset-updated", "dataset-withdrawn"]
 

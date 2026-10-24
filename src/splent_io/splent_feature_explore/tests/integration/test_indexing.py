@@ -23,8 +23,47 @@ def test_index_dataset_document(
     assert doc["type"] == "dataset"
     assert doc["title"] == "Test dataset"
     assert doc["dataset_doi"] == "10.1234/test1"
-    assert doc["files_count"] == 1 and doc["number_of_models"] == 1
+    assert doc["files_count"] == 1
     assert (doc["likes"], doc["net_likes"]) == (1, 1)
+
+
+def test_the_facets_add_their_values_to_each_document(
+    clean_database,
+    storage,
+    make_user,
+    make_dataset,
+    make_hubfile,
+    fake_engine,
+    isolated_facets,
+):
+    """What the features that know the files register (facets.py): a value
+    on the document of a dataset, of a file or of both, and its field in the
+    index."""
+    isolated_facets.register_facet(
+        "files",
+        "Number of files",
+        field="number_of_files",
+        dataset_value=lambda dataset: len(dataset.files()),
+    )
+    isolated_facets.register_facet(
+        "size", None, field="bytes", hubfile_value=lambda hubfile: hubfile.size
+    )
+    dataset = make_dataset(make_user())
+    with patch("splent_io.splent_feature_hubfile.tasks.run_task"):
+        hubfile = make_hubfile(dataset, name="a.uvl")
+    service = UvlhubSearchService(engine=fake_engine)
+
+    service.index_dataset(dataset)
+    service.index_hubfile(hubfile)
+
+    dataset_doc = fake_engine.documents[f"dataset-{dataset.id}"]
+    hubfile_doc = fake_engine.documents[f"hubfile-{hubfile.id}"]
+    assert dataset_doc["number_of_files"] == 1 and "bytes" not in dataset_doc
+    assert hubfile_doc["bytes"] == hubfile.size and "number_of_files" not in hubfile_doc
+    from splent_io.splent_feature_explore.services import index_body
+
+    properties = index_body()["mappings"]["properties"]
+    assert properties["number_of_files"] == properties["bytes"] == {"type": "integer"}
 
 
 def test_an_unpublished_dataset_and_its_files_are_not_indexed(
@@ -53,6 +92,8 @@ def test_index_hubfile_document(
     doc = fake_engine.documents[f"hubfile-{hubfile.id}"]
     assert doc["type"] == "hubfile"
     assert doc["filename"] == "pizza.uvl"
+    # The badge of the hit names the file's type, as the hub's registry does.
+    assert doc["type_label"]
     assert doc["dataset_title"] == "Test dataset"
     assert doc["url"] == "/doi/10.1234/test1/files/pizza.uvl"
 

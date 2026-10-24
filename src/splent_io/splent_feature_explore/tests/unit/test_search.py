@@ -58,13 +58,19 @@ def test_a_text_query_weights_title_and_filename(fake_engine):
     assert "title^3" in must["fields"] and "filename^2" in must["fields"]
 
 
-def test_filters(fake_engine):
+def test_filters(fake_engine, isolated_facets):
+    isolated_facets.register_facet(
+        "features", "Number of features", field="number_of_features"
+    )
+    isolated_facets.register_facet(
+        "models", "Number of models", field="number_of_models"
+    )
     body = _query(
         fake_engine,
         publication_type="book",
         tags=["a", "b"],
-        features_min=10,
-        models_max=3,
+        # A facet nobody registered narrows nothing.
+        ranges={"features": (10, None), "models": (None, 3), "stars": (1, 2)},
         year=2024,
         only_with_authors=True,
         page=3,
@@ -75,6 +81,7 @@ def test_filters(fake_engine):
     assert {"terms": {"tags.keyword": ["a", "b"]}} in filters
     assert {"range": {"number_of_features": {"gte": 10}}} in filters
     assert {"range": {"number_of_models": {"lte": 3}}} in filters
+    assert not any("stars" in str(f) for f in filters)
     assert {
         "range": {
             "created_at": {"gte": "2024-01-01T00:00:00Z", "lte": "2024-12-31T23:59:59Z"}

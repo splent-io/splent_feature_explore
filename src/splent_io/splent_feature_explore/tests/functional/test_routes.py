@@ -18,7 +18,24 @@ def test_explore_page_lists_the_publication_types(test_client):
     assert "explore.bundle.js" in body
 
 
-def test_api_search_passes_every_filter(test_client):
+def test_the_page_offers_a_range_per_facet_with_a_label(test_client, isolated_facets):
+    """The facets come from the features that know the files: explore draws
+    a range for each, and none for a value a hit only carries."""
+    isolated_facets.register_facet("stars", "Number of stars", field="stars", order=20)
+    isolated_facets.register_facet("weight", "Weight", field="weight", order=10)
+    isolated_facets.register_facet("hidden", None, field="hidden")
+
+    body = test_client.get("/explore").data.decode()
+
+    assert body.index("Weight") < body.index("Number of stars")
+    assert 'data-facet-param="stars_min"' in body
+    assert 'data-facet-param="weight_max"' in body
+    assert "hidden_min" not in body
+
+
+def test_api_search_passes_every_filter(test_client, isolated_facets):
+    isolated_facets.register_facet("features", "Features", field="number_of_features")
+    isolated_facets.register_facet("models", "Models", field="number_of_models")
     with patch.object(UvlhubSearchService, "search", return_value=([HIT], 1)) as search:
         response = test_client.get(
             "/api/v1/search?q=pizza&publication_type=book&sorting=oldest&tags=a,%20b"
@@ -29,7 +46,7 @@ def test_api_search_passes_every_filter(test_client):
     assert response.get_json() == {"results": [HIT], "total": 1, "page": 2, "size": 5}
     kwargs = search.call_args.kwargs
     assert kwargs["query"] == "pizza" and kwargs["tags"] == ["a", "b"]
-    assert kwargs["features_min"] == 3 and kwargs["features_max"] is None
+    assert kwargs["ranges"] == {"features": (3, None), "models": (1, None)}
     assert kwargs["year"] == 2024 and kwargs["only_with_authors"] is True
 
 

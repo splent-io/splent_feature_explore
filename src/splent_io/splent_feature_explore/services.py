@@ -1,10 +1,13 @@
 """uvlhub's search index, on the product's Elasticsearch (splent_feature_elasticsearch).
 
-One index for datasets and their UVL files, with uvlhub's analyzers and
+One index for datasets and their files, with uvlhub's analyzers and
 mapping, filled from the database and searched by /explore, the header
 search box and /api/v1/search. The generic feature owns the connection and
 the per-product index prefix; this one owns what goes in and how it is
-queried.
+queried. What a dataset or a file is narrowed by besides (the number of UVL
+models, of features) comes from the features that know it, through the
+facet registry (facets.py), so the index holds what the product's features
+know and explore names none of them.
 """
 
 import logging
@@ -15,6 +18,7 @@ from splent_framework.rich_text import sanitize_html
 from splent_io.splent_feature_dataset.access import DatasetAccessPolicy
 from splent_io.splent_feature_dataset.models import public_authors
 from splent_io.splent_feature_elasticsearch.services import ElasticsearchService
+from splent_io.splent_feature_explore import facets
 
 logger = logging.getLogger(__name__)
 
@@ -62,10 +66,7 @@ INDEX_BODY = {
             },
             "content": {"type": "text", "analyzer": "custom_text_analyzer"},
             "dataset_id": {"type": "integer"},
-            "feature_model_id": {"type": "integer"},
             "dataset_title": {"type": "text", "analyzer": "custom_text_analyzer"},
-            "number_of_features": {"type": "integer"},
-            "number_of_models": {"type": "integer"},
             "total_size_in_bytes": {"type": "long"},
             "files_count": {"type": "integer"},
             "authors_is_anonymous": {"type": "boolean"},
@@ -75,6 +76,12 @@ INDEX_BODY = {
         }
     },
 }
+
+
+def index_body() -> dict:
+    """INDEX_BODY with the fields of the registered facets."""
+    properties = {**INDEX_BODY["mappings"]["properties"], **facets.mapping()}
+    return {**INDEX_BODY, "mappings": {"properties": properties}}
 
 
 class UvlhubSearchService:
@@ -95,7 +102,7 @@ class UvlhubSearchService:
         with self.engine._translated_errors():
             if client.indices.exists(index=name):
                 return False
-            client.indices.create(index=name, **INDEX_BODY)
+            client.indices.create(index=name, **index_body())
             logger.info("Index '%s' created.", name)
             return True
 
@@ -117,8 +124,6 @@ class UvlhubSearchService:
             )
 
     def index_dataset(self, dataset):
-        from splent_io.splent_feature_factlabel.models import HubfileMetrics
-
         # The index answers anyone, so it holds what anyone may read
         # (dataset's access policy, DS-2): no drafts, nothing withdrawn.
         if not DatasetAccessPolicy.is_public(dataset):
@@ -136,18 +141,6 @@ class UvlhubSearchService:
             f"{dataset.ds_meta_data.publication_doi} "
             f"{authors_text} "
         )
-
-        # Calcular total de features: suma de features de todos los hubfiles del dataset
-        from splent_io.splent_feature_hubfile.models import Hubfile
-
-        total_features = 0
-        hubfiles = Hubfile.query.filter_by(dataset_id=dataset.id).all()
-        for hubfile in hubfiles:
-            hubfile_metrics = HubfileMetrics.query.filter_by(
-                hubfile_id=hubfile.id
-            ).first()
-            if hubfile_metrics and hubfile_metrics.features:
-                total_features += hubfile_metrics.features
 
         # like/dislike counts, aggregated over the whole version lineage.
         from splent_io.splent_feature_rating.repositories import DatasetRatingRepository
@@ -187,11 +180,11 @@ class UvlhubSearchService:
             "created_at": dataset.created_at.isoformat(),
             "total_size_in_bytes": dataset.get_file_total_size(),
             "files_count": dataset.get_files_count(),
-            "number_of_features": total_features,  # Suma de features de todos los hubfiles
-            "number_of_models": len(hubfiles),  # Cantidad de hubfiles/modelos
             "likes": rating_counts["likes"],
             "dislikes": rating_counts["dislikes"],
             "net_likes": rating_counts["likes"] - rating_counts["dislikes"],
+            # What the features that know the files add (facets.py).
+            **facets.values("dataset", dataset),
         }
 
         self.engine.index_document(INDEX, f"dataset-{dataset.id}", doc)
@@ -201,7 +194,7 @@ class UvlhubSearchService:
         )
 
     def index_hubfile(self, hubfile):
-        from splent_io.splent_feature_factlabel.models import HubfileMetrics
+        from splent_io.splent_feature_hubfile import artifacts
 
         # uvlhub went through hubfile.feature_model; the file knows its dataset.
         dataset = hubfile.dataset
@@ -213,16 +206,17 @@ class UvlhubSearchService:
             )
             return
 
-        # Obtener número de features del hubfile desde HubfileMetrics
-        hubfile_metrics = HubfileMetrics.query.filter_by(hubfile_id=hubfile.id).first()
-        number_of_features = hubfile_metrics.features if hubfile_metrics else 0
+        # What kind of file it is, as the hub's registry of file types names
+        # it: the badge of its hit.
+        kind = artifacts.get_type(artifacts.type_of(hubfile))
+        label = kind.label if kind else "file"
 
         doc = {
             "type": "hubfile",
             "id": hubfile.id,
             "filename": hubfile.name,
             "content": hubfile.name,
-            "feature_model_id": getattr(hubfile, "feature_model_id", None),
+            "type_label": label[:1].upper() + label[1:],
             "dataset_id": dataset.id,
             "dataset_doi": dataset.get_uvlhub_doi(),
             "dataset_title": dataset.ds_meta_data.title,
@@ -230,7 +224,8 @@ class UvlhubSearchService:
             "url": hubfile.get_url(),
             "size_in_bytes": hubfile.size,
             "size_in_human_format": hubfile.get_formatted_size(),
-            "number_of_features": number_of_features,
+            # What the features that know the file add (facets.py).
+            **facets.values("hubfile", hubfile),
         }
 
         self.engine.index_document(INDEX, f"hubfile-{hubfile.id}", doc)
@@ -272,10 +267,7 @@ class UvlhubSearchService:
         tags=None,
         date_from=None,
         date_to=None,
-        features_min=None,
-        features_max=None,
-        models_min=None,
-        models_max=None,
+        ranges=None,
         year=None,
         only_with_authors=False,
         page=1,
@@ -314,25 +306,16 @@ class UvlhubSearchService:
             if date_from or date_to:
                 filter_clauses.extend(self._date_range_filter(date_from, date_to))
 
-            if features_min is not None or features_max is not None:
-                range_filter = {}
-                if features_min is not None:
-                    range_filter["gte"] = features_min
-                if features_max is not None:
-                    range_filter["lte"] = features_max
-                if range_filter:
-                    filter_clauses.append(
-                        {"range": {"number_of_features": range_filter}}
-                    )
-
-            if models_min is not None or models_max is not None:
-                range_filter = {}
-                if models_min is not None:
-                    range_filter["gte"] = models_min
-                if models_max is not None:
-                    range_filter["lte"] = models_max
-                if range_filter:
-                    filter_clauses.append({"range": {"number_of_models": range_filter}})
+            # The facets asked for, by key: (lowest, highest), either None.
+            for key, (low, high) in (ranges or {}).items():
+                facet = facets.get_facet(key)
+                bounds = {
+                    name: value
+                    for name, value in (("gte", low), ("lte", high))
+                    if value is not None
+                }
+                if facet is not None and bounds:
+                    filter_clauses.append({"range": {facet.field: bounds}})
 
             if year is not None:
                 filter_clauses.append(

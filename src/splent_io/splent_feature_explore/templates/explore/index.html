@@ -94,35 +94,25 @@
                 </div>
               </div>
 
-              <!-- Filter: number of features -->
+              {#- The ranges the features that know the files offer (facets.py):
+                  the number of features (factlabel) and of models (uvl) in
+                  uvlhub. scripts.js sends each input as its data-facet-param. -#}
+              {% for facet in facets %}
+              <!-- Filter: {{ facet.label }} -->
               <div class="filter-spacing">
-                <label class="form-label mb-0 filter-main-label">Number of features</label>
+                <label class="form-label mb-0 filter-main-label">{{ facet.label }}</label>
                 <div class="d-flex">
                   <div class="flex-fill">
                     <label class="form-text d-block filter-sublabel">Min</label>
-                    <input id="filter-features-min" type="number" class="form-control" placeholder="0" min="0" />
+                    <input id="filter-{{ facet.key }}-min" data-facet-param="{{ facet.key }}_min" type="number" class="form-control" placeholder="0" min="0" />
                   </div>
                   <div class="flex-fill">
                     <label class="form-text d-block filter-sublabel">Max</label>
-                    <input id="filter-features-max" type="number" class="form-control" placeholder="∞" min="0" />
+                    <input id="filter-{{ facet.key }}-max" data-facet-param="{{ facet.key }}_max" type="number" class="form-control" placeholder="∞" min="0" />
                   </div>
                 </div>
               </div>
-
-              <!-- Filter: number of models -->
-              <div class="filter-spacing">
-                <label class="form-label mb-0 filter-main-label">Number of models</label>
-                <div class="d-flex">
-                  <div class="flex-fill">
-                    <label class="form-text d-block filter-sublabel">Min</label>
-                    <input id="filter-models-min" type="number" class="form-control" placeholder="0" min="0" />
-                  </div>
-                  <div class="flex-fill">
-                    <label class="form-text d-block filter-sublabel">Max</label>
-                    <input id="filter-models-max" type="number" class="form-control" placeholder="∞" min="0" />
-                  </div>
-                </div>
-              </div>
+              {% endfor %}
 
 
               <!-- Filter: year -->
@@ -326,7 +316,7 @@
               [[filename]]
             </a>
           </h2>
-          <span class="badge bg-primary">UVL file</span>
+          <span class="badge bg-primary">[[type_label]]</span>
         </div>
 
 
