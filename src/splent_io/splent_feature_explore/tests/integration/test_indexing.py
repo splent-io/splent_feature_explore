@@ -87,3 +87,46 @@ def test_a_search_outage_does_not_fail_the_vote(
 
     assert state["likes"] == 1
     db.session.rollback()
+
+
+def test_a_withdrawn_dataset_leaves_the_index(
+    clean_database, make_user, make_dataset, fake_engine
+):
+    """dataset-withdrawn drops it and its files, and indexing it again adds
+    nothing: the index holds what anyone may read (DS-2, DL-2)."""
+    from splent_io.splent_feature_dataset.services import DataSetService
+
+    dataset = make_dataset(make_user())
+    service = UvlhubSearchService(engine=fake_engine)
+    with (
+        patch(
+            "splent_io.splent_feature_explore.signals._service", return_value=service
+        ),
+        patch.object(UvlhubSearchService, "delete_by_dataset_id") as dropped,
+    ):
+        DataSetService().withdraw(dataset, "Requested by its authors")
+
+    dropped.assert_called_once_with(dataset.id)
+    service.index_dataset(dataset)
+    assert fake_engine.documents == {}
+
+
+def test_an_anonymous_dataset_is_indexed_without_its_authors(
+    clean_database, make_user, make_dataset, fake_engine
+):
+    from splent_io.splent_feature_dataset.models import Author
+
+    dataset = make_dataset(make_user())
+    # An author row an anonymous dataset kept before its authorship went
+    # private: the index names it no more than any other output.
+    db.session.add(Author(name="Ada Lovelace", ds_meta_data_id=dataset.ds_meta_data_id))
+    dataset.ds_meta_data.dataset_anonymous = True
+    dataset.visibility = "anonymous"
+    db.session.commit()
+
+    UvlhubSearchService(engine=fake_engine).index_dataset(dataset)
+
+    doc = fake_engine.documents[f"dataset-{dataset.id}"]
+    assert doc["authors"] == []
+    assert doc["authors_is_anonymous"] is True
+    assert "Ada" not in doc["content"]

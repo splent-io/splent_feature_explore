@@ -45,6 +45,14 @@ application shell at another layout (`SPLENT_SHELL_APP`) moves it with it.
 The ORCID iD icon of its results ships with the feature, in
 `assets/vendor/orcid`.
 
+## What the index holds
+
+The search answers anyone, so it holds what anyone may read: the datasets
+dataset's access policy calls public, and their files. A draft is not
+indexed, and a withdrawn dataset leaves the index with its files when
+dataset sends `dataset-withdrawn`. The authors of a document are the ones
+`DataSet.public_authors()` names, none for an anonymous dataset.
+
 ## Develop
 
 ```bash
