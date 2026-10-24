@@ -56,9 +56,9 @@ reindex = { usage = "", help = "Reindexes all datasets and hubfiles into the sea
 reset = { usage = "", help = "Deletes and recreates the search index, then reindexes all documents." }
 
 [tool.splent.contract.requires]
-features = ["dataset", "elasticsearch", "factlabel", "hubfile", "rating"]
+features = ["dataset>=0.4.0", "elasticsearch", "factlabel", "hubfile", "rating"]
 env_vars = []
-signals  = ["dataset-deleted", "dataset-published", "dataset-rated", "dataset-updated"]
+signals  = ["dataset-deleted", "dataset-published", "dataset-rated", "dataset-updated", "dataset-withdrawn"]
 
 [tool.splent.contract.extensible]
 services  = ["UvlhubSearchService"]
