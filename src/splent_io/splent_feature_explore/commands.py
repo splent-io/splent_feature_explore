@@ -9,13 +9,13 @@ Exposed under the ``feature:explore`` group::
 
 import click
 
-from splent_io.splent_feature_explore.services import UvlhubSearchService
+from splent_io.splent_feature_explore.services import SearchService
 
 
 @click.command("reindex")
 def reindex():
     """Reindexes all datasets and hubfiles into the search index."""
-    datasets, hubfiles = UvlhubSearchService().reindex_all()
+    datasets, hubfiles = SearchService().reindex_all()
     click.echo(
         click.style(
             f"✅ Reindexed {datasets} datasets and {hubfiles} hubfiles.", fg="green"
@@ -26,7 +26,7 @@ def reindex():
 @click.command("reset")
 def reset():
     """Deletes and recreates the search index, then reindexes all documents."""
-    service = UvlhubSearchService()
+    service = SearchService()
     service.reset_index()
     datasets, hubfiles = service.reindex_all()
     click.echo(

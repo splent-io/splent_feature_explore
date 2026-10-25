@@ -51,12 +51,12 @@ def index():
 def search():
     """The header search box's, as in uvlhub 2.12: the first ten results of
     the words, as {results, total} (DC-1)."""
-    from splent_io.splent_feature_explore.services import UvlhubSearchService
+    from splent_io.splent_feature_explore.services import SearchService
 
     query = (request.args.get("q") or "").strip()[:MAX_QUERY]
     try:
         sorting = facets.RELEVANCE if query else facets.NEWEST
-        results, total = UvlhubSearchService().search(
+        results, total = SearchService().search(
             SearchRequest(query=query, sorting=sorting)
         )
         return jsonify({"results": results, "total": total})
@@ -97,18 +97,21 @@ def api_search():
       200:
         description: >
           {schema_version, results, total, page, size, facets: {type:
-          {dataset, hubfile}}, next}. Each result has type, id, doi,
-          landing_path, published_at (ISO 8601) and size_bytes, besides
-          the keys of uvlhub 2.12 (title, url, dataset_doi, filename,
-          created_at...), and the numbers the facets of the product add.
+          {dataset, hubfile}}, next}. Each result has type, id, doi (a
+          DOI, or null), pid and pid_scheme (its identifier, whatever its
+          scheme), identifier_label (DOI, or ID for an identifier of the
+          hub's own), landing_path, published_at (ISO 8601) and size_bytes,
+          besides the keys of uvlhub 2.12 (title, url, dataset_doi,
+          filename, created_at...), and the numbers the facets of the
+          product add.
       400:
         description: "{error: invalid_request, message, fields: {parameter: why}}"
     """
-    from splent_io.splent_feature_explore.services import UvlhubSearchService
+    from splent_io.splent_feature_explore.services import SearchService
 
     try:
         search_request = parse_search(request.args)
     except InvalidSearch as invalid:
         return jsonify(invalid.to_dict()), 400
 
-    return jsonify(UvlhubSearchService().answer(search_request))
+    return jsonify(SearchService().answer(search_request))

@@ -2,7 +2,7 @@ import logging
 
 from splent_framework.seeders.BaseSeeder import BaseSeeder
 
-from splent_io.splent_feature_explore.services import UvlhubSearchService
+from splent_io.splent_feature_explore.services import SearchService
 
 logger = logging.getLogger(__name__)
 
@@ -13,6 +13,6 @@ class SearchIndexSeeder(BaseSeeder):
 
     def run(self):
         try:
-            UvlhubSearchService().reindex_all()
+            SearchService().reindex_all()
         except Exception as exc:  # no Elasticsearch: the rest of the seed stands
             logger.warning("Search index not seeded: %s", exc)

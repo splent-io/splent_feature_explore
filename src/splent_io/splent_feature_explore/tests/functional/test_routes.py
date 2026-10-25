@@ -6,7 +6,7 @@ from unittest.mock import patch
 import pytest
 from splent_framework.hooks.template_hooks import get_template_hooks
 
-from splent_io.splent_feature_explore.services import UvlhubSearchService
+from splent_io.splent_feature_explore.services import SearchService
 
 HIT = {"type": "dataset", "title": "Pizza models", "dataset_id": 1}
 
@@ -74,7 +74,7 @@ def test_api_search_passes_every_filter(test_client, isolated_facets):
     isolated_facets.register_facet("features", "Features", field="number_of_features")
     isolated_facets.register_facet("models", "Models", field="number_of_models")
     answer = {"schema_version": 1, "results": [HIT], "total": 1, "page": 2, "size": 5}
-    with patch.object(UvlhubSearchService, "answer", return_value=answer) as search:
+    with patch.object(SearchService, "answer", return_value=answer) as search:
         response = test_client.get(
             "/api/v1/search?q=pizza&publication_type=book&sorting=oldest&tags=a,%20b"
             "&date_from=2024-01-01&features_min=3&models_min=1&year=2024"
@@ -93,7 +93,7 @@ def test_api_search_refuses_a_request_out_of_its_schema(test_client, isolated_fa
     """DC-3: a 400 in JSON that names each parameter, and the index is
     never asked."""
     isolated_facets.register_facet("features", "Features", field="number_of_features")
-    with patch.object(UvlhubSearchService, "answer") as search:
+    with patch.object(SearchService, "answer") as search:
         response = test_client.get(
             "/api/v1/search?size=500&features_max=x&date_to=soon"
         )
@@ -112,7 +112,7 @@ def test_api_search_answers_get_only(test_client):
 def test_legacy_search_endpoint(test_client):
     """/search answers {results, total}, the shape DC-1 names, with the
     best match first."""
-    with patch.object(UvlhubSearchService, "search", return_value=([HIT], 1)) as search:
+    with patch.object(SearchService, "search", return_value=([HIT], 1)) as search:
         response = test_client.get("/search?q=pizza")
 
     assert response.status_code == 200
@@ -122,7 +122,7 @@ def test_legacy_search_endpoint(test_client):
 
 
 def test_legacy_search_reports_an_engine_failure(test_client):
-    with patch.object(UvlhubSearchService, "search", side_effect=RuntimeError("down")):
+    with patch.object(SearchService, "search", side_effect=RuntimeError("down")):
         response = test_client.get("/search?q=pizza")
 
     assert response.status_code == 500

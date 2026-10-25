@@ -1,4 +1,4 @@
-"""uvlhub's search index, on the product's Elasticsearch (splent_feature_elasticsearch).
+"""The hub's search index, on the product's Elasticsearch (splent_feature_elasticsearch).
 
 One index for datasets and their files, with uvlhub's analyzers and
 mapping, filled from the database and searched by /explore, the header
@@ -15,6 +15,13 @@ and the document lists every public version. The document of a lineage is
 ``dataset-<id of its first version>``, so a dataset that never had a second
 version keeps the document it always had; its files are those of the
 version shown, so a search never lands on a file a newer version replaced.
+
+A document holds what does not change with the address the hub is read at:
+its identifier (``doi`` for a DOI and nothing else, ``pid`` and
+``pid_scheme`` for any, and what the pages call it, ``identifier_label``)
+and its landing's path. The absolute addresses (``url``, and the landing a
+file's ``dataset_doi`` names) are built as the search answers, from the
+host it is asked at (_format_hit).
 """
 
 import logging
@@ -24,6 +31,7 @@ from splent_framework.rich_text import sanitize_html
 
 from splent_io.splent_feature_dataset.access import DatasetAccessPolicy
 from splent_io.splent_feature_dataset.models import public_authors
+from splent_io.splent_feature_dataset.urls import landing_path, site_root
 from splent_io.splent_feature_elasticsearch.services import ElasticsearchService
 from splent_io.splent_feature_explore import facets
 from splent_io.splent_feature_explore.schema import (
@@ -75,6 +83,8 @@ INDEX_BODY = {
             "created_at": {"type": "date"},
             "published_at": {"type": "date"},
             "doi": {"type": "keyword"},
+            "pid": {"type": "keyword"},
+            "pid_scheme": {"type": "keyword"},
             "lineage_id": {"type": "integer"},
             "version": {"type": "integer"},
             "versions_count": {"type": "integer"},
@@ -135,12 +145,24 @@ def _published(dataset):
 
 def _landing_path(dataset) -> str | None:
     try:
-        return dataset.get_uvlhub_doi_path()
+        return landing_path(dataset)
     except Exception:
         return None
 
 
-class UvlhubSearchService:
+def _identity(dataset) -> dict:
+    """The identifier of a published ``dataset``: its DOI under ``doi``
+    when it has one, and under ``pid`` whatever its scheme, with what the
+    pages call it (DOI, or ID for one of the hub's own)."""
+    return {
+        "doi": dataset.ds_meta_data.dataset_doi,
+        "pid": dataset.get_pid(),
+        "pid_scheme": "doi" if dataset.has_doi() else dataset.pid_scheme,
+        "identifier_label": dataset.identifier_label(),
+    }
+
+
+class SearchService:
     """Owns no relational entity: the index is derived from the database."""
 
     def __init__(self, engine: ElasticsearchService | None = None):
@@ -252,6 +274,7 @@ class UvlhubSearchService:
                     "id": version.id,
                     "version": version.dataset_version or 1,
                     "doi": version.ds_meta_data.dataset_doi,
+                    "pid": version.get_pid(),
                     "published_at": _iso(_published(version)),
                 }
                 for version in versions
@@ -260,9 +283,8 @@ class UvlhubSearchService:
             "description": meta.description,
             "publication_doi": meta.publication_doi,
             "dataset_doi": meta.dataset_doi,
-            "doi": meta.dataset_doi or getattr(shown, "pid", None),
+            **_identity(shown),
             "concept_doi": shown.get_concept_doi(),
-            "url": shown.get_uvlhub_doi(),
             "landing_path": _landing_path(shown),
             "authors": [
                 {
@@ -316,8 +338,7 @@ class UvlhubSearchService:
             "type_label": label[:1].upper() + label[1:],
             "dataset_id": dataset.id,
             "lineage_id": dataset.version_root().id,
-            "dataset_doi": dataset.get_uvlhub_doi(),
-            "doi": dataset.ds_meta_data.dataset_doi or getattr(dataset, "pid", None),
+            **_identity(dataset),
             "dataset_title": dataset.ds_meta_data.title,
             "checksum": hubfile.checksum,
             "url": hubfile.get_url(),
@@ -589,7 +610,14 @@ class UvlhubSearchService:
 
     @staticmethod
     def _format_hit(hit):
-        """Formats an Elasticsearch hit with human-readable dates and sizes.
+        """Formats an Elasticsearch hit with its addresses, and human-readable
+        dates and sizes.
+
+        A dataset's ``url`` is its landing, and a file's ``dataset_doi`` the
+        landing of its dataset when it has a DOI (none otherwise), both
+        absolute, at the host the search is asked at: built here from the
+        landing's path, never stored, so the index holds no host. A file's
+        ``url`` is its page's path, as hubfile names it.
 
         A dataset's description is stored HTML, and the explore page draws
         it as markup, so it leaves here cleaned by the framework's
@@ -603,6 +631,20 @@ class UvlhubSearchService:
         source = hit["_source"]
         source.pop("doc_key", None)
 
+        landing = source.get("landing_path")
+        address = f"{site_root()}{landing}" if landing else None
+        if source.get("type") == "dataset":
+            source["url"] = address or source.get("url")
+        elif source.get("type") == "hubfile":
+            source["dataset_doi"] = address if source.get("doi") else None
+        # What the pages call its identifier. A document indexed before it was
+        # stored names a DOI under dataset_doi (splent feature:explore reindex
+        # brings it up to date).
+        if source.get("type") in ("dataset", "hubfile"):
+            source.setdefault(
+                "identifier_label", "DOI" if source.get("dataset_doi") else "ID"
+            )
+
         if source.get("description"):
             source["description"] = str(sanitize_html(source["description"]))
 
@@ -615,8 +657,8 @@ class UvlhubSearchService:
                 pass
 
         if "total_size_in_bytes" in source:
-            source["total_size_in_human_format"] = (
-                UvlhubSearchService._human_readable_size(source["total_size_in_bytes"])
+            source["total_size_in_human_format"] = SearchService._human_readable_size(
+                source["total_size_in_bytes"]
             )
 
         return source
@@ -632,3 +674,8 @@ class UvlhubSearchService:
         p = 1 << (i * 10)
         s = round(size_bytes / p, 2)
         return f"{s} {size_name[i]}"
+
+
+#: The name of explore 0.5 and before, under which uvl's seeder asks the
+#: service locator for it: it goes in the next minor.
+UvlhubSearchService = SearchService

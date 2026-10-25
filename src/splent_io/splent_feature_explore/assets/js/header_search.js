@@ -1,4 +1,4 @@
-// uvlhub's header search (templates/hooks/header_search.html). Bootstrap
+// The hub's header search (templates/hooks/header_search.html). Bootstrap
 // opens and closes its dropdown; this script focuses the box when it opens,
 // asks /search as the reader types, lists what it answers with, and lets the
 // arrow keys go from the box to the results and back.
@@ -30,14 +30,18 @@ function headerSearchRow(item) {
     const title = item.title || item.filename || item.content || "Untitled";
     const icon = item.type === "dataset" ? "folder" : "file";
 
+    // A dataset opens at its landing, whatever its identifier; a file at
+    // its page.
     const href = item.type === "dataset"
-        ? (item.dataset_doi ? `/doi/${item.dataset_doi}` : "#")
+        ? (item.landing_path || "#")
         : (item.url || "#");
 
     let subtitle = "";
     if (item.type === "dataset") {
-        if (item.dataset_doi) {
-            subtitle = `DOI: ${item.dataset_doi}`;
+        // Its identifier, as the pages call it: a DOI, or an ID of the hub's.
+        const identifier = item.doi || item.pid;
+        if (identifier) {
+            subtitle = `${item.identifier_label || "DOI"}: ${identifier}`;
         } else if (item.dataset_id) {
             subtitle = `Dataset ID: ${item.dataset_id}`;
         } else {

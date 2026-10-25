@@ -5,13 +5,13 @@ answers."""
 from datetime import date
 
 from splent_io.splent_feature_explore.schema import SearchRequest, decode_cursor
-from splent_io.splent_feature_explore.services import UvlhubSearchService
+from splent_io.splent_feature_explore.services import SearchService
 
 TIEBREAK = {"doc_key": {"order": "asc", "unmapped_type": "keyword"}}
 
 
 def _query(fake_engine, **kwargs):
-    UvlhubSearchService(engine=fake_engine).search(SearchRequest(**kwargs))
+    SearchService(engine=fake_engine).search(SearchRequest(**kwargs))
     return fake_engine.queries[-1]
 
 
@@ -20,13 +20,13 @@ def _filters(body):
 
 
 def test_human_readable_size_formats_bytes():
-    assert UvlhubSearchService._human_readable_size(0) == "0 B"
-    assert UvlhubSearchService._human_readable_size(1024) == "1.0 KB"
-    assert UvlhubSearchService._human_readable_size(None) == ""
+    assert SearchService._human_readable_size(0) == "0 B"
+    assert SearchService._human_readable_size(1024) == "1.0 KB"
+    assert SearchService._human_readable_size(None) == ""
 
 
 def test_date_range_filter_builds_bounds():
-    assert UvlhubSearchService._date_range_filter("2024-01-01", "2024-12-31") == [
+    assert SearchService._date_range_filter("2024-01-01", "2024-12-31") == [
         {
             "range": {
                 "created_at": {
@@ -36,8 +36,8 @@ def test_date_range_filter_builds_bounds():
             }
         }
     ]
-    assert UvlhubSearchService._date_range_filter(None, None) == []
-    assert UvlhubSearchService._date_range_filter("not-a-date", None) == []
+    assert SearchService._date_range_filter(None, None) == []
+    assert SearchService._date_range_filter("not-a-date", None) == []
 
 
 def test_format_hit_humanises_date_and_size():
@@ -48,10 +48,44 @@ def test_format_hit_humanises_date_and_size():
             "doc_key": "dataset-1",
         }
     }
-    source = UvlhubSearchService._format_hit(hit)
+    source = SearchService._format_hit(hit)
     assert source["created_at"] == "01 May 2024, 10:30"
     assert source["total_size_in_human_format"] == "2.0 KB"
     assert "doc_key" not in source
+
+
+def test_format_hit_builds_the_addresses_at_the_host_asked(test_app):
+    """The index holds the landing's path; the absolute addresses are the
+    request's, whatever host the document was indexed at."""
+    dataset = {
+        "type": "dataset",
+        "landing_path": "/records/01JBX0K3Q8ZV5N6W2D4H7T9R1C/",
+        "url": "http://localhost/records/01JBX0K3Q8ZV5N6W2D4H7T9R1C/",
+        "doi": None,
+        "dataset_doi": None,
+    }
+    hubfile = {"type": "hubfile", "landing_path": "/doi/10.1234/x/", "doi": "10.1234/x"}
+    local_file = {"type": "hubfile", "landing_path": "/records/01J/", "doi": None}
+
+    with test_app.test_request_context("/", base_url="https://hub.example.org:5879"):
+        dataset = SearchService._format_hit({"_source": dataset})
+        hubfile = SearchService._format_hit({"_source": hubfile})
+        local_file = SearchService._format_hit({"_source": local_file})
+
+    assert dataset["url"] == (
+        "https://hub.example.org:5879/records/01JBX0K3Q8ZV5N6W2D4H7T9R1C/"
+    )
+    # What the pages call it: a document indexed before it held the label
+    # names a DOI under dataset_doi.
+    assert dataset["identifier_label"] == "ID"
+    assert hubfile["dataset_doi"] == "https://hub.example.org:5879/doi/10.1234/x/"
+    assert local_file["dataset_doi"] is None
+
+
+def test_the_service_keeps_its_name_of_0_5():
+    from splent_io.splent_feature_explore.services import UvlhubSearchService
+
+    assert UvlhubSearchService is SearchService
 
 
 def test_an_empty_query_matches_everything_newest_first(fake_engine):
@@ -157,7 +191,7 @@ def test_the_answer_says_where_the_next_page_starts():
             }
         },
     )
-    answer = UvlhubSearchService(engine=engine).answer(SearchRequest(size=2))
+    answer = SearchService(engine=engine).answer(SearchRequest(size=2))
 
     assert answer["schema_version"] == 1
     assert answer["total"] == 7 and [r["title"] for r in answer["results"]] == [
@@ -167,16 +201,14 @@ def test_the_answer_says_where_the_next_page_starts():
     assert answer["facets"] == {"type": {"dataset": 5, "hubfile": 2}}
     assert decode_cursor(answer["next"]) == ["dataset-2"]
     # A page shorter than its size is the last one.
-    assert (
-        UvlhubSearchService(engine=engine).answer(SearchRequest(size=3))["next"] is None
-    )
+    assert SearchService(engine=engine).answer(SearchRequest(size=3))["next"] is None
 
 
 def test_search_returns_formatted_hits_and_total():
     from conftest import FakeEngine  # noqa: E402 - the tests' own helper
 
     engine = FakeEngine(hits=[{"title": "A", "total_size_in_bytes": 0}], total=7)
-    results, total = UvlhubSearchService(engine=engine).search(SearchRequest())
+    results, total = SearchService(engine=engine).search(SearchRequest())
     assert total == 7
     assert results == [
         {"title": "A", "total_size_in_bytes": 0, "total_size_in_human_format": "0 B"}

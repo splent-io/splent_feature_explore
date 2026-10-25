@@ -262,12 +262,13 @@
           </div>
         </div>
 
-        <!-- DOI -->
+        <!-- Its identifier, as the document names it: DOI, or ID for one
+             of the hub's own (dataset's identifier_label). -->
         <div class="row mt-3">
           <div class="col-12">
             <div class="d-flex align-items-center flex-nowrap gap-2">
               <div class="doi-pill explore-doi d-inline-flex align-items-stretch flex-grow-1">
-                <span class="doi-pill-label px-2 rounded-start">DOI</span>
+                <span class="doi-pill-label px-2 rounded-start">[[identifier_label]]</span>
                 <a href="[[url]]" target="_blank"
                    class="doi-pill-value px-2 rounded-end text-truncate flex-grow-1"
                    title="[[url]]">
@@ -277,7 +278,7 @@
               <button type="button"
                       class="btn btn-sm btn-light flex-shrink-0"
                       data-copy-target="dataset_doi_[[id]]"
-                      data-bs-toggle="tooltip" title="Copy DOI" aria-label="Copy DOI">
+                      data-bs-toggle="tooltip" title="Copy [[identifier_label]]" aria-label="Copy [[identifier_label]]">
                 [[& icons.copy]]
               </button>
               <button type="button"
@@ -321,7 +322,7 @@
         <!-- Dataset relacionado -->
         <p class="text-muted mt-2 mb-1">
           Belongs to
-          <a href="[[dataset_doi]]">
+          <a href="[[landing_path]]">
             [[dataset_title]]
           </a>
         </p>

@@ -3,7 +3,7 @@ from splent_framework.blueprints.base_blueprint import create_blueprint
 from splent_framework.nav.menu_registry import register_menu_item
 from splent_framework.services.service_locator import register_service
 
-from splent_io.splent_feature_explore.services import UvlhubSearchService
+from splent_io.splent_feature_explore.services import SearchService
 
 explore_bp = create_blueprint(__name__)
 
@@ -11,7 +11,10 @@ explore_bp = create_blueprint(__name__)
 def init_feature(app):
     from splent_io.splent_feature_explore import search_source
 
-    register_service(app, "UvlhubSearchService", UvlhubSearchService)
+    register_service(app, "SearchService", SearchService)
+    # Its name up to 0.5.0, which uvl's seeder asks for: it goes in the next
+    # minor.
+    register_service(app, "UvlhubSearchService", SearchService)
     register_menus()
     # The datasets, for the catalog's search when the product installs it
     # (DC-1). The registry is the framework's, so nothing here needs search.

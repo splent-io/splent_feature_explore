@@ -24,7 +24,7 @@ from unittest.mock import patch
 import pytest
 
 from splent_io.splent_feature_explore.schema import SearchRequest
-from splent_io.splent_feature_explore.services import UvlhubSearchService
+from splent_io.splent_feature_explore.services import SearchService
 
 ASSETS = Path(__file__).resolve().parents[2] / "assets"
 MUSTACHE = ASSETS / "vendor" / "mustache-4.2.0.mjs"
@@ -73,6 +73,11 @@ DATASET_HIT = {
     "authors": [{"name": AUTHOR, "affiliation": "Lab", "orcid": None}],
     "authors_is_anonymous": False,
     "dataset_doi": "10.1234/stored",
+    "doi": "10.1234/stored",
+    "pid": "10.1234/stored",
+    "pid_scheme": "doi",
+    "identifier_label": "DOI",
+    "landing_path": "/doi/10.1234/stored/",
     "url": "http://localhost/doi/10.1234/stored/",
     "publication_type_label": "Book",
     "created_at": "2026-10-21T10:00:00",
@@ -86,6 +91,8 @@ HUBFILE_HIT = {
     "filename": "model.uvl",
     "dataset_id": 7,
     "dataset_doi": "http://localhost/doi/10.1234/stored/",
+    "doi": "10.1234/stored",
+    "landing_path": "/doi/10.1234/stored/",
     "dataset_title": TITLE,
     "url": "/doi/10.1234/stored/files/model.uvl",
     "size_in_human_format": "1 KB",
@@ -167,10 +174,12 @@ def _run_node(*args):
 # ── The search answers ──────────────────────────────────────────────────────
 
 
-def test_a_search_answers_with_a_cleaned_description():
-    service = UvlhubSearchService(engine=_Engine(DATASET_HIT))
+def test_a_search_answers_with_a_cleaned_description(test_app):
+    service = SearchService(engine=_Engine(DATASET_HIT))
 
-    (result,), _ = service.search(SearchRequest(query="models"))
+    # A search is answered in a request, whose host its addresses are at.
+    with test_app.test_request_context("/"):
+        (result,), _ = service.search(SearchRequest(query="models"))
 
     for kept in KEPT:
         assert kept in result["description"]
@@ -257,6 +266,19 @@ def test_a_dataset_result_copies_its_doi_without_an_inline_handler(
         for _, attributes in _read(html).elements
         for name in attributes
     )
+
+
+def test_a_dataset_result_names_its_identifier_as_the_document_does(
+    test_client, tmp_path
+):
+    local = {**DATASET_HIT, "identifier_label": "ID", "dataset_doi": None}
+
+    with_doi = _render(test_client, tmp_path, "result-template", DATASET_HIT)
+    with_id = _render(test_client, tmp_path, "result-template", local)
+
+    assert ">DOI</span>" in with_doi and 'title="Copy DOI"' in with_doi
+    assert ">ID</span>" in with_id and 'title="Copy ID"' in with_id
+    assert ">DOI</span>" not in with_id and "Copy DOI" not in with_id
 
 
 def test_a_file_result_draws_its_dataset_title_escaped(test_client, tmp_path):
@@ -394,13 +416,33 @@ def test_the_header_search_draws_stored_titles_as_text(tmp_path):
     links = [node for node in _walk(dataset_row) if node.get("tag") == "a"]
     assert links == [dataset_row]
     assert "dropdown-item" in dataset_row["class"].split()
-    assert dataset_row["attributes"]["href"] == "/doi/10.1234/stored"
+    assert dataset_row["attributes"]["href"] == "/doi/10.1234/stored/"
     text = dataset_row["children"][1]
     assert _text(text["children"][0]) == TITLE
     assert "DOI: 10.1234/stored" in _text(dataset_row)
     assert f"Belongs to dataset: {TITLE}" in _text(file_row)
     tags = {node.get("tag") for row in drawn["rows"] for node in _walk(row)}
     assert not tags & {"img", "script"}
+
+
+def test_the_header_search_names_an_identifier_of_the_hubs_own_an_id(tmp_path):
+    """A dataset published on the hub has no DOI: its row says ID and opens
+    its landing, never /doi/ nor nowhere."""
+    local = {
+        **DATASET_HIT,
+        "dataset_doi": None,
+        "doi": None,
+        "pid": "01JBX0K3Q8ZV5N6W2D4H7T9R1C",
+        "pid_scheme": "local",
+        "identifier_label": "ID",
+        "landing_path": "/records/01JBX0K3Q8ZV5N6W2D4H7T9R1C/",
+    }
+
+    [row] = _header_search(tmp_path, local)["rows"]
+
+    assert row["attributes"]["href"] == "/records/01JBX0K3Q8ZV5N6W2D4H7T9R1C/"
+    assert "ID: 01JBX0K3Q8ZV5N6W2D4H7T9R1C" in _text(row)
+    assert "DOI" not in _text(row)
 
 
 def test_the_header_search_says_when_nothing_was_found(tmp_path):

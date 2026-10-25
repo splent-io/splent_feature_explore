@@ -18,9 +18,9 @@ logger = logging.getLogger(__name__)
 
 
 def _service():
-    from splent_io.splent_feature_explore.services import UvlhubSearchService
+    from splent_io.splent_feature_explore.services import SearchService
 
-    return UvlhubSearchService()
+    return SearchService()
 
 
 def _quietly(action, what):

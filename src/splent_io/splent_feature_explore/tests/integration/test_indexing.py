@@ -1,10 +1,10 @@
-"""What uvlhub puts in its index, built from a real database (fake engine)."""
+"""What the hub puts in its index, built from a real database (fake engine)."""
 
 from unittest.mock import patch
 
 from splent_framework.db import db
 
-from splent_io.splent_feature_explore.services import UvlhubSearchService
+from splent_io.splent_feature_explore.services import SearchService
 
 
 def test_index_dataset_document(
@@ -15,14 +15,17 @@ def test_index_dataset_document(
     with patch("splent_io.splent_feature_hubfile.tasks.run_task"):
         make_hubfile(dataset, name="a.uvl")
 
-    UvlhubSearchService(engine=fake_engine).index_dataset(dataset)
+    SearchService(engine=fake_engine).index_dataset(dataset)
 
     doc = fake_engine.documents[f"dataset-{dataset.id}"]
     assert doc["type"] == "dataset"
     assert doc["title"] == "Test dataset"
-    assert doc["dataset_doi"] == doc["doi"] == "10.1234/test1"
+    assert doc["dataset_doi"] == doc["doi"] == doc["pid"] == "10.1234/test1"
+    assert (doc["pid_scheme"], doc["identifier_label"]) == ("doi", "DOI")
     assert doc["files_count"] == 1
     assert doc["landing_path"].rstrip("/") == "/doi/10.1234/test1"
+    # Its absolute address is the answer's, at the host it is asked at.
+    assert "url" not in doc
     assert doc["size_bytes"] == doc["total_size_in_bytes"] > 0
     assert doc["published_at"]
     assert (doc["lineage_id"], doc["version"], doc["versions_count"]) == (
@@ -56,7 +59,7 @@ def test_the_facets_add_their_values_to_each_document(
     dataset = make_dataset(make_user())
     with patch("splent_io.splent_feature_hubfile.tasks.run_task"):
         hubfile = make_hubfile(dataset, name="a.uvl")
-    service = UvlhubSearchService(engine=fake_engine)
+    service = SearchService(engine=fake_engine)
 
     service.index_dataset(dataset)
     service.index_hubfile(hubfile)
@@ -77,7 +80,7 @@ def test_without_rating_a_document_carries_no_votes(
     """explore names no votes: they are the facets rating registers."""
     dataset = make_dataset(make_user())
 
-    UvlhubSearchService(engine=fake_engine).index_dataset(dataset)
+    SearchService(engine=fake_engine).index_dataset(dataset)
 
     doc = fake_engine.documents[f"dataset-{dataset.id}"]
     assert not {"likes", "dislikes", "net_likes"} & set(doc)
@@ -89,7 +92,7 @@ def test_an_unpublished_dataset_and_its_files_are_not_indexed(
     dataset = make_dataset(make_user(), doi=None)
     with patch("splent_io.splent_feature_hubfile.tasks.run_task"):
         hubfile = make_hubfile(dataset)
-    service = UvlhubSearchService(engine=fake_engine)
+    service = SearchService(engine=fake_engine)
 
     service.index_dataset(dataset)
     service.index_hubfile(hubfile)
@@ -104,7 +107,7 @@ def test_index_hubfile_document(
     with patch("splent_io.splent_feature_hubfile.tasks.run_task"):
         hubfile = make_hubfile(dataset, name="pizza.uvl")
 
-    UvlhubSearchService(engine=fake_engine).index_hubfile(hubfile)
+    SearchService(engine=fake_engine).index_hubfile(hubfile)
 
     doc = fake_engine.documents[f"hubfile-{hubfile.id}"]
     assert doc["type"] == "hubfile"
@@ -114,6 +117,35 @@ def test_index_hubfile_document(
     assert doc["dataset_title"] == "Test dataset"
     assert doc["url"] == "/doi/10.1234/test1/files/pizza.uvl"
     assert doc["lineage_id"] == dataset.id and doc["size_bytes"] == hubfile.size
+    assert (doc["doi"], doc["pid_scheme"]) == ("10.1234/test1", "doi")
+
+
+def test_an_identifier_of_the_hubs_own_is_no_doi(
+    clean_database, storage, make_user, make_dataset, make_hubfile, fake_engine
+):
+    """A dataset published on the hub (local_publication's) holds its
+    identifier under pid, and nothing under doi, which only a DOI fills."""
+    from splent_io.splent_feature_dataset.models import DatasetStatus
+
+    dataset = make_dataset(make_user(), doi=None)
+    with patch("splent_io.splent_feature_hubfile.tasks.run_task"):
+        hubfile = make_hubfile(dataset, name="readings.csv")
+    dataset.pid, dataset.pid_scheme = dataset.public_id, "local"
+    dataset.status = DatasetStatus.PUBLISHED.value
+    db.session.commit()
+    service = SearchService(engine=fake_engine)
+
+    service.index_dataset(dataset)
+    service.index_hubfile(hubfile)
+
+    doc = fake_engine.documents[f"dataset-{dataset.id}"]
+    file_doc = fake_engine.documents[f"hubfile-{hubfile.id}"]
+    for document in (doc, file_doc):
+        assert document["doi"] is None
+        assert (document["pid"], document["pid_scheme"]) == (dataset.public_id, "local")
+        assert document["identifier_label"] == "ID"
+    assert doc["dataset_doi"] is None
+    assert doc["versions"][0]["pid"] == dataset.public_id
 
 
 # ── One document per lineage (D15) ───────────────────────────────────────────
@@ -125,7 +157,7 @@ def test_a_lineage_is_one_document_at_its_newest_public_version(
     first = make_dataset(make_user(), doi="10.1234/v1", title="Pizza v1")
     second = publish_version(first, "10.1234/v2", title="Pizza v2")
 
-    UvlhubSearchService(engine=fake_engine).index_lineage(first)
+    SearchService(engine=fake_engine).index_lineage(first)
 
     assert list(fake_engine.documents) == [f"dataset-{first.id}"]
     doc = fake_engine.documents[f"dataset-{first.id}"]
@@ -159,7 +191,7 @@ def test_the_files_indexed_are_those_of_the_version_shown(
         old = make_hubfile(first, name="old.uvl")
         second = publish_version(first, "10.1234/v2")
         new = make_hubfile(second, name="new.uvl")
-    service = UvlhubSearchService(engine=fake_engine)
+    service = SearchService(engine=fake_engine)
     # What the index held of the first version before it held lineages.
     fake_engine.documents[f"hubfile-{old.id}"] = {
         "type": "hubfile",
@@ -183,7 +215,7 @@ def test_a_withdrawn_newest_version_shows_the_one_before(
 
     first = make_dataset(make_user(), doi="10.1234/v1")
     second = publish_version(first, "10.1234/v2")
-    service = UvlhubSearchService(engine=fake_engine)
+    service = SearchService(engine=fake_engine)
     service.index_lineage(first)
 
     with patch(
@@ -204,7 +236,7 @@ def test_a_withdrawn_dataset_leaves_the_index(
     from splent_io.splent_feature_dataset.services import DataSetService
 
     dataset = make_dataset(make_user())
-    service = UvlhubSearchService(engine=fake_engine)
+    service = SearchService(engine=fake_engine)
     service.index_lineage(dataset)
     assert f"dataset-{dataset.id}" in fake_engine.documents
 
@@ -235,7 +267,7 @@ def test_reindex_all_indexes_each_lineage_once_in_bulk(
     with patch("splent_io.splent_feature_hubfile.tasks.run_task"):
         make_hubfile(other, name="a.uvl")
 
-    lineages, files = UvlhubSearchService(engine=fake_engine).reindex_all()
+    lineages, files = SearchService(engine=fake_engine).reindex_all()
 
     assert (lineages, files) == (2, 1)
     assert {key for key in fake_engine.documents if key.startswith("dataset-")} == {
@@ -250,7 +282,7 @@ def test_the_index_is_created_with_the_facets_mapping_and_extended_once(
     from splent_io.splent_feature_explore import services
 
     services._mapped.discard("test_search_index")
-    service = UvlhubSearchService(engine=fake_engine)
+    service = SearchService(engine=fake_engine)
 
     assert service.create_index_if_not_exists() is True
     properties = fake_engine.indices["test_search_index"]["mappings"]["properties"]
@@ -277,7 +309,7 @@ def test_a_vote_reindexes_the_lineage_once(
 
     first = make_dataset(make_user(), doi="10.1234/v1")
     second = publish_version(first, "10.1234/v2")
-    service = UvlhubSearchService(engine=fake_engine)
+    service = SearchService(engine=fake_engine)
 
     with (
         patch(
@@ -298,7 +330,7 @@ def test_a_search_outage_does_not_fail_the_change(
     from splent_io.splent_feature_explore.signals import on_dataset_rated
 
     dataset = make_dataset(make_user())
-    broken = UvlhubSearchService(engine=None)
+    broken = SearchService(engine=None)
     broken.engine = None  # any use raises
 
     with patch(
@@ -322,7 +354,7 @@ def test_an_anonymous_dataset_is_indexed_without_its_authors(
     dataset.visibility = "anonymous"
     db.session.commit()
 
-    UvlhubSearchService(engine=fake_engine).index_dataset(dataset)
+    SearchService(engine=fake_engine).index_dataset(dataset)
 
     doc = fake_engine.documents[f"dataset-{dataset.id}"]
     assert doc["authors"] == []
