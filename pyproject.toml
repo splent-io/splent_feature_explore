@@ -14,8 +14,9 @@ dependencies = [
     # sanitize_html, which cleans the descriptions the search answers with,
     # came in 1.20.0, and so did shell(), which the explore page extends.
     # The site section the Explore entry of the menu registry goes in
-    # arrived in 1.21.0.
-    "splent_framework>=1.21.0",
+    # arrived in 1.21.0, and param(), which reads EXPLORE_HEADER_SEARCH,
+    # in 1.22.0.
+    "splent_framework>=1.22.0",
 ]
 
 [tool.setuptools]
