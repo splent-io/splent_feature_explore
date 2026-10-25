@@ -204,6 +204,33 @@ and a hit on a file names its type as hubfile's registry does
 asks for this release or a later one; an older explore read factlabel's
 metrics itself.
 
+## Frontend
+
+The explore page's script is `assets/js/scripts.js`, which the SPLENT
+toolchain builds from `frontend/package.json` into
+`assets/dist/explore.bundle.js` (entry `explore`, a classic script), loaded
+by `explore/index.html`. It ships Mustache 4.2.0 (MIT), an npm dependency
+locked in `frontend/package-lock.json`, which draws the result cards from
+the page's `x-tmpl-mustache` templates; nothing of it is vendored or served
+from a CDN, and it is byte for byte the copy `assets/vendor` held.
+
+Bootstrap is the shell's: its `Tooltip`, for the cards drawn after the page
+was parsed, is imported from `bootstrap`, a `peerDependency` (`^5.2.0`)
+that becomes `window.bootstrap` in the bundle, so nothing of it ships. The
+feather icons the cards and the header search draw are the shell's too,
+read from `window.feather`, and the templates use the shell's CSS: both are
+declared in `splent.shell` (`icons`, `bootstrap-css`), so `product:validate`
+checks that the product's shell provides them. The header search's script,
+`assets/js/header_search.js`, is a plain script served as it is, through
+`layout.scripts`, on every page.
+
+```bash
+splent feature:compile explore            # build it once, in development mode
+splent feature:compile explore --watch    # again on every change
+splent feature:compile explore --verify   # the files match assets/meta/manifest.json
+splent feature:npm explore outdated       # a newer Mustache?
+```
+
 ## Develop
 
 ```bash

@@ -1,3 +1,7 @@
+// The explore page (templates/explore/index.html): it asks /api/v1/search
+// as the filters change and draws each result with the page's Mustache
+// templates. Bootstrap is the shell's (a peerDependency, window.bootstrap).
+import { Tooltip } from 'bootstrap';
 import Mustache from 'mustache';
 
 Mustache.tags = ['[[', ']]'];
@@ -94,10 +98,10 @@ export function addTagToQuery(tag) {
 }
 
 // The feather icons the result cards draw, by the name the templates use.
-// feather (AdminKit's app.js) replaced the page's icons once, as it was
-// parsed, so a card drawn later brings its own SVG: feather's markup, which
-// the [[& icons.name]] tags draw unescaped and which is never a stored value.
-// Without feather the cards go without icons.
+// feather, the shell's icons (splent.shell), replaced the page's icons once,
+// as it was parsed, so a card drawn later brings its own SVG: feather's
+// markup, which the [[& icons.name]] tags draw unescaped and which is never
+// a stored value. Without feather the cards go without icons.
 const RESULT_ICONS = {
     like: 'thumbs-up',
     dislike: 'thumbs-down',
@@ -287,11 +291,9 @@ function renderResults(results, append = false) {
 
     // The shell started the tooltips the page had when it was parsed; the
     // cards just drawn start theirs here, once each.
-    if (window.bootstrap) {
-        container.querySelectorAll('[data-bs-toggle="tooltip"]').forEach(el => {
-            bootstrap.Tooltip.getOrCreateInstance(el);
-        });
-    }
+    container.querySelectorAll('[data-bs-toggle="tooltip"]').forEach(el => {
+        Tooltip.getOrCreateInstance(el);
+    });
 }
 
 // A dataset's description is the one stored value drawn as markup. The API

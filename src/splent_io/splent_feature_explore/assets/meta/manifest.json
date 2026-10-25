@@ -1,0 +1,59 @@
+{
+  "schema": 1,
+  "feature": "splent_feature_explore",
+  "mode": "production",
+  "entries": {
+    "explore": {
+      "type": "classic",
+      "js": [
+        "explore.bundle.js"
+      ],
+      "css": []
+    }
+  },
+  "files": {
+    "explore.bundle.js": {
+      "size": 11525,
+      "sha256": "98a02696a32fb21fff98e4671d0a1efaa9b66cfe2e2f6d4c672540a8b59c5df3",
+      "sha384": "5pzDeLAelifHO9jOuJ5AXVGRKXcqMcFwjeonAUw6vX4x5/AmnL7mXqDvEVSPs8iz"
+    },
+    "explore.bundle.js.LICENSE.txt": {
+      "size": 113,
+      "sha256": "9b182fc7c24b766f1b7d92d3baab857ad978422293ee064a6d3cf1888323c7d1",
+      "sha384": "nvkDnRH2TVMoL6kRxgp6lHNv43l1cIrpGMWSE8L7V3b0FSpIPZXm9VAZ2wd4WzPw"
+    }
+  },
+  "bundled": [
+    {
+      "name": "mustache",
+      "version": "4.2.0",
+      "license": "MIT",
+      "origin": "feature"
+    },
+    {
+      "name": "webpack",
+      "version": "5.112.2",
+      "license": "MIT",
+      "origin": "toolchain"
+    }
+  ],
+  "peers": {
+    "bootstrap": "^5.2.0"
+  },
+  "shell": {
+    "bootstrap-css": "^5.2.0",
+    "icons": "feather"
+  },
+  "provides": {},
+  "consumes": {},
+  "csp": {},
+  "globals": {},
+  "toolchain": {
+    "image": "splent-frontend:2512a81640b5a8ea",
+    "context": "2512a81640b5a8ea1c02ca5c7235e885155c374d80ab86a3b338b6f268a9bf8b",
+    "node": "24.22.1",
+    "npm": "11.19.1",
+    "webpack": "5.112.2"
+  },
+  "lock_sha256": "3659cf3e6323297ed509ad2161f5d64c61f1fc7dd9a25fd448b423e942a3233d"
+}

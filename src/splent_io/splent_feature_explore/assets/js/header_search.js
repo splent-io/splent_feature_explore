@@ -12,10 +12,10 @@ function headerSearchElement(tag, className, text) {
     return node;
 }
 
-// A feather icon for a row. feather (AdminKit's app.js) replaced the page's
-// icons once, as it was parsed, so a row drawn later brings its own SVG,
-// which is feather's markup and never a stored value. Without feather the
-// row goes without an icon.
+// A feather icon for a row. feather, the shell's icons (splent.shell),
+// replaced the page's icons once, as it was parsed, so a row drawn later
+// brings its own SVG, which is feather's markup and never a stored value.
+// Without feather the row goes without an icon.
 function headerSearchIcon(name) {
     const holder = headerSearchElement("span", "header-search-icon");
     const icon = window.feather && window.feather.icons[name];

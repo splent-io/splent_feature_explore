@@ -26,8 +26,11 @@ import pytest
 from splent_io.splent_feature_explore.schema import SearchRequest
 from splent_io.splent_feature_explore.services import SearchService
 
-ASSETS = Path(__file__).resolve().parents[2] / "assets"
-MUSTACHE = ASSETS / "vendor" / "mustache-4.2.0.mjs"
+PACKAGE = Path(__file__).resolve().parents[2]
+ASSETS = PACKAGE / "assets"
+# The Mustache the page bundles, as npm installed it from frontend/'s lock.
+NODE_MODULES = PACKAGE.parents[2] / "frontend" / "node_modules"
+MUSTACHE = NODE_MODULES / "mustache" / "mustache.mjs"
 HEADER_SEARCH_JS = ASSETS / "js" / "header_search.js"
 
 DESCRIPTION = (
@@ -232,6 +235,8 @@ def _template(test_client, template_id):
 
 
 def _render(test_client, tmp_path, template_id, result):
+    if not MUSTACHE.is_file():
+        pytest.skip("frontend/node_modules is not installed (splent feature:compile)")
     harness = tmp_path / "harness.mjs"
     harness.write_text(_MUSTACHE_HARNESS)
     template = tmp_path / "template.html"
