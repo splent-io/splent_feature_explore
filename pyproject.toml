@@ -11,11 +11,6 @@ license = "LGPL-3.0-or-later"
 license-files = ["COPYING", "COPYING.LESSER"]
 
 dependencies = [
-    # sanitize_html, which cleans the descriptions the search answers with,
-    # came in 1.20.0, and so did shell(), which the explore page extends.
-    # The site section the Explore entry of the menu registry goes in
-    # arrived in 1.21.0, and param(), which reads EXPLORE_HEADER_SEARCH,
-    # in 1.22.0.
     "splent_framework>=1.22.0",
 ]
 
@@ -30,13 +25,6 @@ exclude = ["*.tests", "*.tests.*"]
 [tool.splent]
 cli_version = "1.25.1"
 
-# ── Feature Contract (auto-generated) ────────────────────────────────────────
-# Run `splent feature:contract --write` to refresh it from the source.
-# A refresh keeps description, category, tags, env,
-# requires.features_manual (dependencies invisible to static analysis),
-# requires.features_optional (what the scan infers is added to it)
-# and provides.routes_manual (routes built from configuration at
-# registration time, which have no literal path to find in source).
 [tool.splent.contract]
 description = "The hub's search: an Elasticsearch index with one document per dataset lineage and the files of the version it shows, ordered by relevance and narrowed by the facets and orders the features that know the files register, or the same answer from the database on a hub without Elasticsearch, the /explore page, /api/v1/search with its declared schema, the header search box, and the datasets as a source of the catalog's search"
 archetype = "light"
@@ -79,20 +67,6 @@ csp      = {}
 bundled  = { "mustache" = "4.2.0 MIT", "webpack" = "5.112.2 MIT" }
 manifest_sha256 = "20f402541e971acba326df806fb769cf0b16562acea2f87bc252d62ee67da7e7"
 
-# ── Configuration ─────────────────────────────────────────────────────────────
-# What this feature reads from the environment, and what it falls back to.
-# One line per variable, the value being the default.
-#
-# This is where a default belongs, whether or not the feature ships a
-# container: docker/.env.example only exists for features that bring a
-# service, and a setting is not infrastructure. A product overrides any of
-# these in its own [tool.splent.config]; it never copies the ones it agrees
-# with. `splent product:env --merge` and `splent product:build` both read
-# this, so dev and deploy see the same values.
-#
-# Types map to what an env file can hold: true becomes "true", a list
-# becomes a comma separated string. Keys ending in _HOST_PORT get the
-# product's port offset, so two products can run at once.
 [tool.splent.config]
 # The header's search box, which asks /search as the reader types. A product
 # whose header has the catalog's search (splent_feature_search), which finds
