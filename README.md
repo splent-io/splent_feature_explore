@@ -88,8 +88,23 @@ counts the datasets and the files the other filters leave (the `type` a
 reader picks narrows the results after them), and `next` is where the
 following page starts (`search_after`), past the first 10000 results that
 pages reach. Each result keeps the keys uvlhub 2.12 answered with and adds
-`doi`, `landing_path`, `published_at` (ISO) and `size_bytes`. The
-operation is documented in apidocs.
+`doi`, `pid`, `pid_scheme`, `identifier_label`, `landing_path`,
+`published_at` (ISO) and `size_bytes`. The operation is documented in
+apidocs.
+
+A result names its identifier as it is: `doi` holds a DOI and nothing else
+(null for an identifier of the hub's own, local_publication's), `pid` and
+`pid_scheme` the identifier in any scheme, and `identifier_label` what the
+pages call it, DOI or ID, which the result cards and the header search
+show. The index keeps the landing's path, never an address: a dataset's
+`url`, and the landing a file's `dataset_doi` names when its dataset has a
+DOI, are built as the search answers, at the host it is asked at. An index
+filled by 0.5.0 answers the same, without `pid` and `pid_scheme`, until
+`splent feature:explore reindex` refills it.
+
+The service is `SearchService`. `UvlhubSearchService`, its name up to
+0.5.0, is the same class and stays registered under that name until the
+next minor (uvl's seeder asks for it).
 
 With words the results come in the order of the best match (`relevance`),
 and without them the newest first. The orders are a registry too
