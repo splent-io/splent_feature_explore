@@ -44,6 +44,13 @@ def test_a_hit_is_resolved_against_the_database(
     result = search_source.resolve(str(dataset.id), None)
     assert result["title"] == "Pizza"
     assert result["snippet"] == "Feature models of pizzas"
+    if hasattr(dataset.ds_meta_data, "description_format"):
+        # A Markdown description is snipped as its words (D21).
+        dataset.ds_meta_data.description = "Feature **models**\n\n- of pizzas"
+        dataset.ds_meta_data.description_format = "markdown"
+        db.session.commit()
+        markdown = search_source.resolve(str(dataset.id), None)
+        assert markdown["snippet"] == "Feature models of pizzas"
 
     DataSetService().withdraw(dataset, "Requested by its authors")
     assert search_source.resolve(str(dataset.id), None) is None

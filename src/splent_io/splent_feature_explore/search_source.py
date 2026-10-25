@@ -18,7 +18,6 @@ from __future__ import annotations
 import re
 
 from flask_babel import lazy_gettext as _l
-from markupsafe import Markup
 
 from splent_framework.search.search_registry import register_search_source
 
@@ -27,9 +26,11 @@ SNIPPET = 200
 FIND_LIMIT = 20
 
 
-def _plain(html) -> str:
-    """A description's text, without its markup."""
-    return " ".join(Markup(html or "").striptags().split())
+def _plain(meta) -> str:
+    """A description's words, without its markup or its Markdown (D21)."""
+    from splent_io.splent_feature_explore.services import description_of
+
+    return description_of(meta)[1]
 
 
 def _literal(word: str) -> str:
@@ -50,7 +51,7 @@ def _shown(root_id):
 
 def _result(dataset) -> dict:
     meta = dataset.ds_meta_data
-    snippet = _plain(meta.description)
+    snippet = _plain(meta)
     return {
         "title": meta.title,
         "url": dataset.get_uvlhub_doi_path(),
@@ -72,7 +73,7 @@ def fetch():
         yield {
             "id": str(root.id),
             "title": meta.title,
-            "body": f"{_plain(meta.description)} {meta.tags or ''} {authors}",
+            "body": f"{_plain(meta)} {meta.tags or ''} {authors}",
             "url": shown.get_uvlhub_doi_path(),
         }
 

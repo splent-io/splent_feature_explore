@@ -55,6 +55,15 @@ indexed, and a withdrawn dataset leaves the index with its files when
 dataset sends `dataset-withdrawn`. The authors of a document are the ones
 `DataSet.public_authors()` names, none for an anonymous dataset.
 
+A dataset's description is Markdown, or the HTML inherited from uvlhub 2.12
+(dataset 0.13.0, D21). The index matches its words, dataset's
+`description_text`, in `content`, so neither its Markdown nor its markup is
+searched for, and keeps under `description` the markup dataset renders and
+cleans, `description_html`, which the explore page draws; the answer cleans
+it again as it is served. With an older dataset, the stored HTML and its
+text. After an upgrade of dataset, `splent feature:explore reindex` brings
+the documents up to date.
+
 A dataset is one document per lineage (D15). Its versions collapse into the
 newest one anyone may read: the document holds that version's metadata,
 lists every public version (`versions`, with `version` and

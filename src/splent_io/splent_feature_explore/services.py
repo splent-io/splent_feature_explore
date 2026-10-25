@@ -19,6 +19,11 @@ and the document lists every public version. The document of a lineage is
 version keeps the document it always had; its files are those of the
 version shown, so a search never lands on a file a newer version replaced.
 
+A dataset's description is indexed as its words, what the search matches,
+and as the markup the explore page draws: dataset renders it, its Markdown
+or the HTML inherited from uvlhub 2.12, and cleans it (D21, ``description``
+and its formats in dataset's descriptions.py).
+
 A document holds what does not change with the address the hub is read at:
 its identifier (``doi`` for a DOI and nothing else, ``pid`` and
 ``pid_scheme`` for any, and what the pages call it, ``identifier_label``)
@@ -31,6 +36,7 @@ import logging
 from datetime import datetime
 
 from flask import current_app
+from markupsafe import Markup
 from splent_framework.rich_text import sanitize_html
 from splent_framework.services.service_locator import get_service_class
 
@@ -167,6 +173,16 @@ def _landing_path(dataset) -> str | None:
         return None
 
 
+def description_of(meta) -> tuple[str, str]:
+    """(markup, words) of a dataset's description: dataset 0.13.0 renders it
+    from its format (D21); an older one stores HTML, whose words are its
+    text."""
+    if hasattr(meta, "description_text"):
+        return str(meta.description_html), meta.description_text
+    html = meta.description or ""
+    return html, " ".join(Markup(html).striptags().split())
+
+
 def _identity(dataset) -> dict:
     """The identifier of a published ``dataset``: its DOI under ``doi``
     when it has one, and under ``pid`` whatever its scheme, with what the
@@ -286,8 +302,9 @@ class SearchService:
         # The authors every public output names: none for an anonymous one.
         authors = public_authors(shown)
         authors_text = " ".join(a.name for a in authors)
+        description_html, description_text = description_of(meta)
         content = (
-            f"{meta.title} {meta.description} {meta.publication_doi} {authors_text} "
+            f"{meta.title} {description_text} {meta.publication_doi} {authors_text} "
         )
         key = lineage_key(shown)
 
@@ -310,7 +327,7 @@ class SearchService:
                 for version in versions
             ],
             "title": meta.title,
-            "description": meta.description,
+            "description": description_html,
             "publication_doi": meta.publication_doi,
             "dataset_doi": meta.dataset_doi,
             **_identity(shown),

@@ -2,6 +2,7 @@
 
 from unittest.mock import patch
 
+import pytest
 from splent_framework.db import db
 
 from splent_io.splent_feature_explore.services import SearchService
@@ -33,6 +34,39 @@ def test_index_dataset_document(
         1,
         1,
     )
+
+
+def test_a_description_is_indexed_as_its_words_and_drawn_as_its_markup(
+    clean_database, make_user, make_dataset, fake_engine
+):
+    """The search matches the words of a description, Markdown or the HTML
+    inherited from uvlhub 2.12, and the page draws the markup dataset
+    renders (D21)."""
+    dataset = make_dataset(make_user())
+    meta = dataset.ds_meta_data
+    if not hasattr(meta, "description_format"):
+        pytest.skip("this dataset (0.12.0 or older) stores HTML only")
+    meta.description = "Feature **models** of _pizzas_\n\n- one"
+    meta.description_format = "markdown"
+    db.session.commit()
+
+    SearchService(engine=fake_engine).index_dataset(dataset)
+
+    doc = fake_engine.documents[f"dataset-{dataset.id}"]
+    assert "Feature models of pizzas one" in doc["content"]
+    assert "**" not in doc["content"]
+    assert doc["description"].startswith(
+        "<p>Feature <strong>models</strong> of <em>pizzas</em></p>"
+    )
+
+    meta.description = "<p>Inherited <b>HTML</b></p><p>words</p>"
+    meta.description_format = "html_legacy"
+    db.session.commit()
+    SearchService(engine=fake_engine).index_dataset(dataset)
+
+    doc = fake_engine.documents[f"dataset-{dataset.id}"]
+    assert "Inherited HTML words" in doc["content"]
+    assert doc["description"] == "<p>Inherited <b>HTML</b></p><p>words</p>"
 
 
 def test_the_facets_add_their_values_to_each_document(
