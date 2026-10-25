@@ -23,6 +23,7 @@ from unittest.mock import patch
 
 import pytest
 
+from splent_io.splent_feature_explore.schema import SearchRequest
 from splent_io.splent_feature_explore.services import UvlhubSearchService
 
 ASSETS = Path(__file__).resolve().parents[2] / "assets"
@@ -137,17 +138,11 @@ def assert_inert(html):
                 assert not _runs_script(value), f"<{tag} {name}> is {value!r}"
 
 
-class _Engine:
+def _Engine(*hits):
     """Answers every search with the given hits, as the index holds them."""
+    from conftest import FakeEngine  # noqa: E402 - the tests' own helper
 
-    def __init__(self, *hits):
-        self.hits = hits
-
-    def search(self, index, body):
-        return {
-            "hits": [{"_source": dict(hit)} for hit in self.hits],
-            "total": len(self.hits),
-        }
+    return FakeEngine(hits=list(hits))
 
 
 def _node():
@@ -175,7 +170,7 @@ def _run_node(*args):
 def test_a_search_answers_with_a_cleaned_description():
     service = UvlhubSearchService(engine=_Engine(DATASET_HIT))
 
-    (result,), _ = service.search(query="models")
+    (result,), _ = service.search(SearchRequest(query="models"))
 
     for kept in KEPT:
         assert kept in result["description"]
@@ -194,12 +189,8 @@ def test_the_search_endpoints_send_the_cleaned_description(test_client, endpoint
         response = test_client.get(endpoint)
 
     assert response.status_code == 200
-    results = response.get_json()["results"]
-    # The legacy /search sends the hits and the total as a pair, which the
-    # header search unpacks the same way.
-    if isinstance(results[0], list):
-        results = results[0]
-    (result,) = results
+    # Both answer {results, total} (DC-1).
+    (result,) = response.get_json()["results"]
     assert "<strong>bold</strong>" in result["description"]
     assert_inert(result["description"])
 
@@ -278,8 +269,8 @@ def test_a_file_result_draws_its_dataset_title_escaped(test_client, tmp_path):
 # ── The header search ───────────────────────────────────────────────────────
 
 # Runs header_search.js against a stand-in for the page that records every
-# string given to innerHTML, answers /search with the hits in argv[3] (with
-# "pair" in argv[4], as the hits and their total, the way /search does), and
+# string given to innerHTML, answers /search with the hits in argv[3], as
+# {results, total} the way /search does (DC-1), and
 # prints what the results list holds once the reader has typed and whether
 # the page says nothing was found. feather is a stand-in too, whose icons
 # are a marked SVG.
@@ -351,7 +342,7 @@ const context = vm.createContext({
     console: { log() {}, error() {} },
     fetch: async () => ({
         ok: true,
-        json: async () => ({ results: process.argv[4] === "pair" ? [hits, hits.length] : hits }),
+        json: async () => ({ results: hits, total: hits.length }),
     }),
     setTimeout: (fn) => { fn(); return 0; },
     clearTimeout() {},
@@ -369,12 +360,12 @@ setImmediate(() => setImmediate(() => setImmediate(() => {
 """
 
 
-def _header_search(tmp_path, *hits, answer="list"):
+def _header_search(tmp_path, *hits):
     harness = tmp_path / "harness.js"
     harness.write_text(_HEADER_SEARCH_HARNESS)
     data = tmp_path / "hits.json"
     data.write_text(json.dumps(list(hits)))
-    return json.loads(_run_node(harness, HEADER_SEARCH_JS, data, answer))
+    return json.loads(_run_node(harness, HEADER_SEARCH_JS, data))
 
 
 def _walk(node):
@@ -412,16 +403,15 @@ def test_the_header_search_draws_stored_titles_as_text(tmp_path):
     assert not tags & {"img", "script"}
 
 
-def test_the_header_search_reads_the_pair_search_answers_with(tmp_path):
-    # /search sends the hits and their total as a pair, so an answer with
-    # no hits is still a list of two, and the page has to say nothing was
-    # found rather than show an empty list.
-    drawn = _header_search(tmp_path, answer="pair")
+def test_the_header_search_says_when_nothing_was_found(tmp_path):
+    # /search answers {results, total}: with no results the page says
+    # nothing was found rather than show an empty list.
+    drawn = _header_search(tmp_path)
 
     assert drawn["rows"] == []
     assert drawn["empty"] is True
 
-    drawn = _header_search(tmp_path, DATASET_HIT, answer="pair")
+    drawn = _header_search(tmp_path, DATASET_HIT)
 
     assert len(drawn["rows"]) == 1
     assert drawn["empty"] is False

@@ -33,29 +33,92 @@ def test_the_page_offers_a_range_per_facet_with_a_label(test_client, isolated_fa
     assert "hidden_min" not in body
 
 
+def test_the_page_offers_the_registered_orders_best_match_first(
+    test_client, isolated_facets
+):
+    isolated_facets.register_sort("most_liked", "Most liked", {"net_likes": "desc"})
+
+    body = test_client.get("/explore").data.decode()
+    select = body[body.index('id="filter-sorting"') :]
+
+    assert select.index('value="relevance"') < select.index('value="newest"')
+    assert 'value="most_liked"' in select
+
+
+def test_the_years_offered_are_those_of_the_public_datasets(
+    test_client, make_user, make_dataset
+):
+    with test_client.application.app_context():
+        user = make_user()
+        make_dataset(user)
+        make_dataset(user, doi=None)  # a draft names no year
+
+    body = test_client.get("/explore").data.decode()
+    years = body[
+        body.index('id="filter-year"') : body.index(
+            "</select>", body.index('id="filter-year"')
+        )
+    ]
+
+    from datetime import datetime
+
+    assert f'value="{datetime.now().year}"' in years
+    assert 'value="2017"' not in years
+
+
+def test_explore_answers_get_only(test_client):
+    assert test_client.post("/explore").status_code == 405
+
+
 def test_api_search_passes_every_filter(test_client, isolated_facets):
     isolated_facets.register_facet("features", "Features", field="number_of_features")
     isolated_facets.register_facet("models", "Models", field="number_of_models")
-    with patch.object(UvlhubSearchService, "search", return_value=([HIT], 1)) as search:
+    answer = {"schema_version": 1, "results": [HIT], "total": 1, "page": 2, "size": 5}
+    with patch.object(UvlhubSearchService, "answer", return_value=answer) as search:
         response = test_client.get(
             "/api/v1/search?q=pizza&publication_type=book&sorting=oldest&tags=a,%20b"
-            "&date_from=2024-01-01&features_min=3&features_max=x&models_min=1&year=2024"
+            "&date_from=2024-01-01&features_min=3&models_min=1&year=2024"
             "&only_with_authors=true&page=2&size=5"
         )
 
-    assert response.get_json() == {"results": [HIT], "total": 1, "page": 2, "size": 5}
-    kwargs = search.call_args.kwargs
-    assert kwargs["query"] == "pizza" and kwargs["tags"] == ["a", "b"]
-    assert kwargs["ranges"] == {"features": (3, None), "models": (1, None)}
-    assert kwargs["year"] == 2024 and kwargs["only_with_authors"] is True
+    assert response.status_code == 200
+    assert response.get_json() == answer
+    request = search.call_args.args[0]
+    assert request.query == "pizza" and request.tags == ["a", "b"]
+    assert request.ranges == {"features": (3, None), "models": (1, None)}
+    assert request.year == 2024 and request.only_with_authors is True
+
+
+def test_api_search_refuses_a_request_out_of_its_schema(test_client, isolated_facets):
+    """DC-3: a 400 in JSON that names each parameter, and the index is
+    never asked."""
+    isolated_facets.register_facet("features", "Features", field="number_of_features")
+    with patch.object(UvlhubSearchService, "answer") as search:
+        response = test_client.get(
+            "/api/v1/search?size=500&features_max=x&date_to=soon"
+        )
+
+    assert response.status_code == 400
+    body = response.get_json()
+    assert body["error"] == "invalid_request"
+    assert set(body["fields"]) == {"size", "features_max", "date_to"}
+    search.assert_not_called()
+
+
+def test_api_search_answers_get_only(test_client):
+    assert test_client.post("/api/v1/search").status_code == 405
 
 
 def test_legacy_search_endpoint(test_client):
-    with patch.object(UvlhubSearchService, "search", return_value=([HIT], 1)):
+    """/search answers {results, total}, the shape DC-1 names, with the
+    best match first."""
+    with patch.object(UvlhubSearchService, "search", return_value=([HIT], 1)) as search:
         response = test_client.get("/search?q=pizza")
 
     assert response.status_code == 200
-    assert "results" in response.get_json()
+    assert response.get_json() == {"results": [HIT], "total": 1}
+    request = search.call_args.args[0]
+    assert (request.query, request.sorting, request.size) == ("pizza", "relevance", 10)
 
 
 def test_legacy_search_reports_an_engine_failure(test_client):
@@ -66,15 +129,42 @@ def test_legacy_search_reports_an_engine_failure(test_client):
     assert response.get_json() == {"error": "down"}
 
 
-def test_layout_has_the_header_search(test_client):
-    body = test_client.get("/explore").data.decode()
+def test_layout_has_the_header_search(test_app):
+    """The box, its script and the stylesheet, in the slots of the shell's
+    header (the product's base template opens them)."""
+    from splent_io.splent_feature_explore.hooks import (
+        explore_stylesheet,
+        header_search,
+        header_search_script,
+    )
+
+    assert header_search in get_template_hooks("layout.header.menu")
+    assert header_search_script in get_template_hooks("layout.scripts")
+    with test_app.test_request_context("/explore"):
+        box = str(header_search())
+        script = str(header_search_script())
+        stylesheet = str(explore_stylesheet())
 
     # A Bootstrap dropdown that stays open while the reader types in it.
-    search = body[body.index("data-search>") :]
+    search = box[box.index("data-search>") :]
     assert 'data-bs-toggle="dropdown" data-bs-auto-close="outside"' in search
     assert "data-search-input" in search
-    assert "header_search.js" in body
-    assert "/explore/css/explore.css" in body
+    assert "header_search.js" in script
+    assert "/explore/css/explore.css" in stylesheet
+
+
+def test_the_header_search_box_goes_with_its_parameter(test_app, monkeypatch):
+    """EXPLORE_HEADER_SEARCH = false: a product whose header has the
+    catalog's search draws neither the box nor its script (DC-1)."""
+    from splent_io.splent_feature_explore.hooks import (
+        header_search,
+        header_search_script,
+    )
+
+    monkeypatch.setitem(test_app.config, "EXPLORE_HEADER_SEARCH", False)
+
+    with test_app.test_request_context("/explore"):
+        assert header_search() == header_search_script() == ""
 
 
 def test_explore_draws_its_assets_from_the_feature(test_client):
@@ -90,23 +180,34 @@ EXPLORE_MORE = '<a href="/explore" class="btn btn-primary datasets-home-explore"
 
 
 @pytest.fixture
-def spanish(test_client, monkeypatch):
-    """The test client, reading the pages in Spanish."""
-    app = test_client.application
-    supported = list(app.config.get("BABEL_SUPPORTED_LOCALES") or ["en"])
-    monkeypatch.setitem(app.config, "BABEL_SUPPORTED_LOCALES", [*supported, "es"])
-    with test_client.session_transaction() as session:
-        session["locale"] = "es"
+def home(test_client):
+    """The test client, in a product with a home page (public's), where
+    dataset draws its top datasets."""
+    if not any(
+        rule.rule == "/" for rule in test_client.application.url_map.iter_rules()
+    ):
+        pytest.skip("the app has no home page")
     return test_client
 
 
-def test_home_offers_explore_more_datasets(test_client, make_user, make_dataset):
+@pytest.fixture
+def spanish(home, monkeypatch):
+    """The test client, reading the pages in Spanish."""
+    app = home.application
+    supported = list(app.config.get("BABEL_SUPPORTED_LOCALES") or ["en"])
+    monkeypatch.setitem(app.config, "BABEL_SUPPORTED_LOCALES", [*supported, "es"])
+    with home.session_transaction() as session:
+        session["locale"] = "es"
+    return home
+
+
+def test_home_offers_explore_more_datasets(home, make_user, make_dataset):
     # The link sits in dataset's top datasets section, which the home page
     # draws once there is a published dataset.
-    with test_client.application.app_context():
+    with home.application.app_context():
         make_dataset(make_user())
 
-    body = test_client.get("/").data.decode()
+    body = home.get("/").data.decode()
 
     assert EXPLORE_MORE in body
     assert "Explore more datasets" in body

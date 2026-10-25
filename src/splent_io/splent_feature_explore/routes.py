@@ -2,9 +2,34 @@ from flask import jsonify, render_template, request
 
 from splent_io.splent_feature_dataset.models import PublicationType
 from splent_io.splent_feature_explore import explore_bp, facets
+from splent_io.splent_feature_explore.schema import (
+    MAX_QUERY,
+    InvalidSearch,
+    SearchRequest,
+    parse_search,
+)
 
 
-@explore_bp.route("/explore", methods=["GET", "POST"])
+def _published_years() -> list[int]:
+    """The years a public dataset was created in, newest first: the choices
+    of the page's Year, which named 2017 to 2024 whatever the hub held."""
+    from sqlalchemy import extract
+
+    from splent_framework.db import db
+    from splent_io.splent_feature_dataset.access import DatasetAccessPolicy
+    from splent_io.splent_feature_dataset.models import DataSet
+
+    year = extract("year", DataSet.created_at)
+    rows = (
+        db.session.query(year)
+        .filter(DatasetAccessPolicy.public_clause())
+        .distinct()
+        .order_by(year.desc())
+    )
+    return [int(value) for (value,) in rows if value]
+
+
+@explore_bp.route("/explore", methods=["GET"])
 def index():
     # value -> used by the filter (Enum.value, e.g. "conferencepaper")
     # label -> shown in the select (pretty, e.g. "Conference Paper")
@@ -14,85 +39,76 @@ def index():
     return render_template(
         "explore/index.html",
         publication_type_choices=publication_type_choices,
-        # The ranges the features that know the files offer (facets.py).
+        # The ranges and the orders the features that know the files offer
+        # (facets.py).
         facets=facets.ranges(),
+        sorts=facets.sorts(),
+        years=_published_years(),
     )
 
 
 @explore_bp.route("/search")
 def search():
-    """Legacy endpoint, kept for older front-end dependencies."""
+    """The header search box's, as in uvlhub 2.12: the first ten results of
+    the words, as {results, total} (DC-1)."""
     from splent_io.splent_feature_explore.services import UvlhubSearchService
 
-    search_service = UvlhubSearchService()
-
-    query = request.args.get("q", "")
+    query = (request.args.get("q") or "").strip()[:MAX_QUERY]
     try:
-        results = search_service.search(query=query, size=10)
-        return jsonify({"results": results})
+        sorting = facets.RELEVANCE if query else facets.NEWEST
+        results, total = UvlhubSearchService().search(
+            SearchRequest(query=query, sorting=sorting)
+        )
+        return jsonify({"results": results, "total": total})
     except Exception as e:
         return jsonify({"error": str(e)}), 500
 
 
 @explore_bp.route("/api/v1/search")
 def api_search():
+    """
+    Search the hub's datasets and files
+    ---
+    tags:
+      - Search
+    description: >
+      One result per dataset, at the newest version anyone may read, with
+      every public version listed (versions), and the files of that version.
+      The order is the best match when q has words, else the newest first.
+      A parameter left empty counts as not sent; a parameter the search
+      does not know is ignored. A request that breaks the schema gets a 400
+      naming the parameters. Past the first 10000 results, follow next.
+      schema_version names the shape of the results; it goes up when a key
+      goes or changes meaning, not when one is added.
+    parameters:
+      - {name: q, in: query, type: string, maxLength: 200, description: "Words to look for"}
+      - {name: page, in: query, type: integer, minimum: 1, default: 1}
+      - {name: size, in: query, type: integer, minimum: 1, maximum: 50, default: 10}
+      - {name: sorting, in: query, type: string, description: "relevance, newest, oldest, or an order a feature adds (most_liked with rating)"}
+      - {name: type, in: query, type: string, enum: [dataset, hubfile]}
+      - {name: publication_type, in: query, type: string}
+      - {name: tags, in: query, type: string, description: "Up to 10, comma separated"}
+      - {name: date_from, in: query, type: string, format: date}
+      - {name: date_to, in: query, type: string, format: date}
+      - {name: year, in: query, type: integer}
+      - {name: only_with_authors, in: query, type: boolean}
+      - {name: search_after, in: query, type: string, description: "The next of the page before, in place of page"}
+    responses:
+      200:
+        description: >
+          {schema_version, results, total, page, size, facets: {type:
+          {dataset, hubfile}}, next}. Each result has type, id, doi,
+          landing_path, published_at (ISO 8601) and size_bytes, besides
+          the keys of uvlhub 2.12 (title, url, dataset_doi, filename,
+          created_at...), and the numbers the facets of the product add.
+      400:
+        description: "{error: invalid_request, message, fields: {parameter: why}}"
+    """
     from splent_io.splent_feature_explore.services import UvlhubSearchService
 
-    search_service = UvlhubSearchService()
+    try:
+        search_request = parse_search(request.args)
+    except InvalidSearch as invalid:
+        return jsonify(invalid.to_dict()), 400
 
-    query = request.args.get("q", "")
-    publication_type = request.args.get("publication_type")
-    sorting = request.args.get("sorting", "newest")
-    tags = request.args.get("tags")
-    date_from = request.args.get("date_from")
-    date_to = request.args.get("date_to")
-    year = request.args.get("year")
-    only_with_authors = request.args.get("only_with_authors")
-
-    page = int(request.args.get("page", 1))
-    size = int(request.args.get("size", 10))
-
-    # Parse integer ranges - parse each individually
-    def parse_int_or_none(value):
-        if value:
-            try:
-                return int(value)
-            except ValueError:
-                return None
-        return None
-
-    # <key>_min and <key>_max of each facet: features_min and models_min in
-    # uvlhub, as its clients send them.
-    ranges = {
-        facet.key: (
-            parse_int_or_none(request.args.get(f"{facet.key}_min")),
-            parse_int_or_none(request.args.get(f"{facet.key}_max")),
-        )
-        for facet in facets.ranges()
-    }
-
-    if year:
-        try:
-            year = int(year)
-        except ValueError:
-            year = None
-
-    only_with_authors = only_with_authors == "true"
-
-    tags_list = [t.strip() for t in tags.split(",") if t.strip()] if tags else []
-
-    results, total = search_service.search(
-        query=query,
-        publication_type=publication_type,
-        sorting=sorting,
-        tags=tags_list,
-        date_from=date_from,
-        date_to=date_to,
-        ranges=ranges,
-        year=year,
-        only_with_authors=only_with_authors,
-        page=page,
-        size=size,
-    )
-
-    return jsonify({"results": results, "total": total, "page": page, "size": size})
+    return jsonify(UvlhubSearchService().answer(search_request))

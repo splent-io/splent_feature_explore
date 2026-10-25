@@ -62,7 +62,8 @@ function bindFilters() {
     document.getElementById('clear-filters').addEventListener('click', () => {
         document.getElementById('search-query').value = '';
         document.getElementById('filter-publication-type').value = '';
-        document.getElementById('filter-sorting').value = 'newest';
+        // The first order, the best match, which without words is the newest.
+        document.getElementById('filter-sorting').selectedIndex = 0;
         document.getElementById('filter-tags').value = '';
         document.getElementById('filter-date-from').value = '';
         document.getElementById('filter-date-to').value = '';
@@ -192,7 +193,9 @@ function runSearch(reset = true) {
     }
 
     fetch(`/api/v1/search?${params.toString()}`, { signal: controller.signal })
-        .then(res => res.json())
+        // A request the API refuses (a 400 that names the filter) or an
+        // index that is down finds nothing, rather than breaking the page.
+        .then(res => (res.ok ? res.json() : { results: [] }))
         .then(data => {
             if (requestId !== latestRequestId) {
                 return;
@@ -265,9 +268,11 @@ function renderResults(results, append = false) {
     results.forEach(result => {
         let html = '';
         if (result.type === 'dataset') {
-            if (result.likes === undefined) result.likes = 0;
-            if (result.dislikes === undefined) result.dislikes = 0;
-            html = Mustache.render(datasetTemplate, { ...result, icons });
+            // The votes are rating's facets: a hub without rating, or that
+            // takes no dislikes, has no such field on its results.
+            const rated = result.likes !== undefined;
+            const disliked = result.dislikes !== undefined;
+            html = Mustache.render(datasetTemplate, { ...result, rated, disliked, icons });
         } else if (result.type === 'hubfile') {
             html = Mustache.render(hubfileTemplate, { ...result, icons });
         }

@@ -47,3 +47,19 @@ msgstr "No se ha encontrado nada"
 #: src/splent_io/splent_feature_explore/templates/hooks/header_search.html:30
 msgid "Please try again with a different query"
 msgstr "Prueba con otra búsqueda"
+
+#: src/splent_io/splent_feature_explore/facets.py
+msgid "Best match"
+msgstr "Más relevantes"
+
+#: src/splent_io/splent_feature_explore/facets.py
+msgid "Newest first"
+msgstr "Más recientes primero"
+
+#: src/splent_io/splent_feature_explore/facets.py
+msgid "Oldest first"
+msgstr "Más antiguos primero"
+
+#: src/splent_io/splent_feature_explore/search_source.py
+msgid "Datasets"
+msgstr "Datasets"

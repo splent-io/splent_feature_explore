@@ -7,6 +7,9 @@
 - dataset.home.actions: the "Explore more datasets" link under the top
   datasets of the home page, a slot dataset opens for the features above it.
 
+The box and its script go with EXPLORE_HEADER_SEARCH = false, for a product
+whose header has the catalog's search, which finds the datasets too (DC-1).
+
 The "Explore" entry of the sidebar is no hook: init_feature registers it in
 the framework's menu registry, and the shell draws it.
 """
@@ -15,6 +18,7 @@ from flask import render_template, url_for
 from markupsafe import Markup
 from splent_framework.hooks.template_hooks import register_template_hook
 from splent_framework.managers.security_headers_manager import csp_nonce
+from splent_framework.params import param
 
 
 def explore_stylesheet():
@@ -22,7 +26,13 @@ def explore_stylesheet():
     return Markup(f'<link rel="stylesheet" href="{href}">')
 
 
+def _header_search_on() -> bool:
+    return bool(param("explore", "EXPLORE_HEADER_SEARCH"))
+
+
 def header_search():
+    if not _header_search_on():
+        return ""
     return render_template("hooks/header_search.html")
 
 
@@ -31,6 +41,8 @@ def explore_more_datasets():
 
 
 def header_search_script():
+    if not _header_search_on():
+        return ""
     src = url_for("explore.assets", subfolder="js", filename="header_search.js")
     return Markup(f'<script src="{src}" nonce="{csp_nonce()}"></script>')
 

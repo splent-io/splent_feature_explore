@@ -143,10 +143,8 @@ document.addEventListener("DOMContentLoaded", function () {
                     return response.json();
                 })
                 .then(data => {
-                    // /search answers with the hits and their total as a
-                    // pair, so an empty answer is a list of two.
-                    const results = data.results || [];
-                    const hits = Array.isArray(results[0]) ? results[0] : results;
+                    // /search answers {results, total} (DC-1).
+                    const hits = data.results || [];
 
                     if (hits.length > 0) {
                         resultsWrapper.classList.remove("d-none");

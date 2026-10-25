@@ -1,11 +1,12 @@
-"""What the explore page can narrow its results by, declared by the features
-that know it, so explore names none of them.
+"""What the explore page can narrow its results by, and order them by,
+declared by the features that know it, so explore names none of them.
 
 A facet is a whole number the index keeps on the document of a dataset, of
 a file or of both, and a range the page and /api/v1/search narrow by. In
 uvlhub the uvl feature registers the number of UVL models of a dataset and
-the feature model of each file, and factlabel the number of features; a hub
-of another kind registers its own, or none:
+the feature model of each file, factlabel the number of features, and
+rating the votes a dataset has; a hub of another kind registers its own, or
+none:
 
     register_facet(
         "models", "Number of models", field="number_of_models",
@@ -18,14 +19,33 @@ of another kind registers its own, or none:
   with no control on the page;
 - ``field`` is the integer field of the index it goes in;
 - ``dataset_value(dataset)`` and ``hubfile_value(hubfile)`` give its value
-  on the document of a dataset and of a file;
+  on the document of a dataset and of a file. The dataset is the version
+  its lineage shows, the newest one anyone may read (D15);
 - ``order`` places its control among the others, lower first.
 
-Like the other registries, it is filled from init_feature, once per app,
-and read while serving. Registering a key again replaces it.
+A sort is an order of the results, the ``sorting`` of the search API and
+the choices of the page's "Sort by". explore offers the best match first
+(``relevance``, the order of a query with words), the newest and the
+oldest; a feature adds the orders its fields give, as rating does with the
+most liked first:
+
+    register_sort(
+        "most_liked", "Most liked",
+        {"net_likes": {"order": "desc", "missing": "_last"}},
+        order=30,
+    )
+
+Its clauses are Elasticsearch sort clauses, on fields of the index, and
+explore adds the newest first and the document's key after them, so equal
+results come in one order and a page can follow another (search_after).
+
+Like the other registries, both are filled from init_feature, once per
+app, and read while serving. Registering a key again replaces it.
 """
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
+
+from flask_babel import lazy_gettext as _l
 
 
 @dataclass(frozen=True)
@@ -38,7 +58,28 @@ class Facet:
     order: int = 100
 
 
+@dataclass(frozen=True)
+class Sort:
+    key: str
+    label: object
+    clauses: tuple = field(default_factory=tuple)
+    order: int = 100
+
+
+#: The order of a query with words: Elasticsearch's score. Without words
+#: every document scores the same, and the newest come first.
+RELEVANCE = "relevance"
+NEWEST = "newest"
+
 _facets: dict[str, Facet] = {}
+
+_sorts: dict[str, Sort] = {
+    RELEVANCE: Sort(RELEVANCE, _l("Best match"), ("_score",), order=0),
+    NEWEST: Sort(NEWEST, _l("Newest first"), ({"created_at": {"order": "desc"}},), 10),
+    "oldest": Sort(
+        "oldest", _l("Oldest first"), ({"created_at": {"order": "asc"}},), 20
+    ),
+}
 
 
 def register_facet(
@@ -81,3 +122,16 @@ def values(document_of: str, item) -> dict:
         if value is not None:
             fields[facet.field] = value(item)
     return fields
+
+
+def register_sort(key: str, label, *clauses, order: int = 100) -> None:
+    _sorts[key] = Sort(key, label, tuple(clauses), order)
+
+
+def get_sort(key: str) -> Sort | None:
+    return _sorts.get(key)
+
+
+def sorts() -> list[Sort]:
+    """Every order, as the page offers them."""
+    return sorted(_sorts.values(), key=lambda sort: (sort.order, sort.key))

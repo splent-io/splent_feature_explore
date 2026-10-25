@@ -33,7 +33,9 @@ The shell draws it; explore adds no sidebar hook of its own.
   `layout.scripts`). The box is a Bootstrap dropdown: it lists the
   datasets and files `/search` finds as the reader types, and the arrow
   keys go from the box to the results and back. Its icons are feather's,
-  which the application shell brings.
+  which the application shell brings. `EXPLORE_HEADER_SEARCH = false`
+  leaves both out, for a product whose header has the catalog's search
+  (see below).
 - The "Explore more datasets" link under the top datasets of the home page,
   in the `dataset.home.actions` slot that dataset's home section opens. The
   section names no explore page itself, so it shows no link in a product
@@ -53,6 +55,58 @@ indexed, and a withdrawn dataset leaves the index with its files when
 dataset sends `dataset-withdrawn`. The authors of a document are the ones
 `DataSet.public_authors()` names, none for an anonymous dataset.
 
+A dataset is one document per lineage (D15). Its versions collapse into the
+newest one anyone may read: the document holds that version's metadata,
+lists every public version (`versions`, with `version` and
+`versions_count`), and is `dataset-<id of the first version>`, so a dataset
+that never had a second version keeps the document it always had. The
+files indexed are those of the version shown. A version published, edited
+or withdrawn indexes its lineage again, so withdrawing the newest version
+shows the one before it, and a lineage nobody may read any version of
+leaves the index. A vote changes only the lineage's document.
+
+`splent feature:explore reset` builds the index again from the database,
+in bulk; run it once after upgrading from 0.4.0, whose index held a
+document per version. An index already there gets the fields it lacks the
+first time a process indexes into it.
+
+## The search API
+
+`/api/v1/search` (GET only) checks what it is asked against a declared
+schema (`schema.py`, DC-3) before asking the index, and answers a request
+that breaks it with a 400 naming each parameter:
+
+```json
+{"error": "invalid_request", "message": "The search request is not valid.",
+ "fields": {"size": "Must be a whole number from 1 to 50."}}
+```
+
+`q` takes up to 200 characters, `size` 1 to 50, `tags` up to ten, the dates
+are ISO, and a parameter left empty counts as not sent. The answer is
+`{schema_version, results, total, page, size, facets, next}`: `facets.type`
+counts the datasets and the files the other filters leave (the `type` a
+reader picks narrows the results after them), and `next` is where the
+following page starts (`search_after`), past the first 10000 results that
+pages reach. Each result keeps the keys uvlhub 2.12 answered with and adds
+`doi`, `landing_path`, `published_at` (ISO) and `size_bytes`. The
+operation is documented in apidocs.
+
+With words the results come in the order of the best match (`relevance`),
+and without them the newest first. The orders are a registry too
+(`register_sort` in `facets.py`): explore has the best match, the newest
+and the oldest, and rating adds the most liked first. The page's "Sort by"
+lists them, and its "Year" the years a public dataset was created in.
+
+## The catalog's search
+
+explore declares the datasets as a source of the framework's search
+registry (`search_source.py`, DC-1): one document per lineage, resolved
+against the database whenever the catalog's search (splent_feature_search)
+shows a hit, so a dataset withdrawn after its last reindex never shows, and
+a `find` that searches the titles and the tags without an index. A product
+that installs search gets the datasets in its box and sets
+`EXPLORE_HEADER_SEARCH = false`.
+
 ## What the page narrows by
 
 Besides the publication type, the tags, the dates and the authors, the
@@ -61,7 +115,10 @@ keeps on the documents, which the features that know the files register
 (`facets.py`), so explore names none of them. In uvlhub uvl registers the
 number of UVL models of a dataset (`models`) and the feature model of each
 file, and factlabel the number of features (`features`); a hub of another
-kind registers its own, or none, and its page shows no such range.
+kind registers its own, or none, and its page shows no such range. rating
+registers the votes (`likes`, `dislikes`, `net_likes`) as facets without a
+label, which only the result cards read, so explore names no votes and a
+hub without rating shows none.
 
 ```python
 from splent_io.splent_feature_explore.facets import register_facet
