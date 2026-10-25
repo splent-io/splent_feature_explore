@@ -70,6 +70,38 @@ in bulk; run it once after upgrading from 0.4.0, whose index held a
 document per version. An index already there gets the fields it lacks the
 first time a process indexes into it.
 
+## Without Elasticsearch
+
+elasticsearch is a feature explore works with, not one it needs
+(`features_optional`): explore asks for its `ElasticsearchService` by
+name, and imports nothing of it. A product without it, or with
+`ELASTICSEARCH_ENABLED = false`, has no index, and `/explore`, the header
+search box (`/search`) and `/api/v1/search` answer from the database
+(`database_search.py`), with the same keys and values: each result is the
+document the index would hold, one per lineage at its newest public
+version, and the files of that version.
+
+- A dataset is found by the words of its title, its description, its tags
+  and its authors (names and affiliations, none of an anonymous dataset),
+  every word in one of them; a file by its name.
+- The publication type, the tags, the dates, the year and
+  `only_with_authors` narrow the datasets and leave the files out, as in
+  the index, and `type` narrows the results, not the counts.
+- The orders are explore's own: the newest, the oldest, and the best match,
+  which is the datasets whose title holds every word first. The datasets
+  come before the files.
+- The facets' ranges and the orders a feature registers (rating's most
+  liked) are values of the documents, which no column holds: the page
+  offers none of them, and the API answers a 400 naming each one asked for.
+- `next` is an offset, which a `next` of the index is not.
+
+Nothing is indexed then, and `splent feature:explore reindex` and `reset`
+say there is no index. uvlhub keeps its index.
+
+An index nothing has created yet answers no result rather than a 500
+(`ignore_unavailable`), until the first document goes in or
+`splent feature:explore reindex` builds it.
+
 ## The search API
 
 `/api/v1/search` (GET only) checks what it is asked against a declared
