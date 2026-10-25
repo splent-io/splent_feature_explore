@@ -192,7 +192,7 @@ def test_a_search_answers_with_a_cleaned_description(test_app):
 @pytest.mark.parametrize("endpoint", ["/api/v1/search?q=models", "/search?q=models"])
 def test_the_search_endpoints_send_the_cleaned_description(test_client, endpoint):
     with patch(
-        "splent_io.splent_feature_explore.services.ElasticsearchService",
+        "splent_io.splent_feature_explore.services.search_engine",
         return_value=_Engine(DATASET_HIT),
     ):
         response = test_client.get(endpoint)

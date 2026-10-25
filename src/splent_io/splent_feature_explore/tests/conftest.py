@@ -113,9 +113,15 @@ class FakeClient:
         self.engine = engine
         self.indices = FakeIndices(engine)
 
-    def search(self, index, body):
+    def search(self, index, body, ignore_unavailable=False):
         engine = self.engine
         engine.queries.append(body)
+        if engine.missing_index:
+            # What Elasticsearch answers for an index nothing has created:
+            # a 404, or no hit and no aggregation when it may ignore it.
+            if not ignore_unavailable:
+                raise RuntimeError(f"index_not_found_exception: {index}")
+            return {"hits": {"hits": [], "total": {"value": 0, "relation": "eq"}}}
         hits = [
             {"_source": dict(h), "sort": [h.get("doc_key", f"doc-{i}")]}
             for i, h in enumerate(engine.hits)
@@ -130,7 +136,8 @@ class FakeEngine:
     """Stands in for splent_feature_elasticsearch's service: records what is
     indexed and searched, answers searches with canned hits."""
 
-    def __init__(self, hits=None, total=None, aggregations=None):
+    def __init__(self, hits=None, total=None, aggregations=None, missing_index=False):
+        self.missing_index = missing_index
         self.documents = {}
         self.queries = []
         self.deleted = []
@@ -198,6 +205,26 @@ def _matches(clause, body):
 @pytest.fixture
 def fake_engine():
     return FakeEngine()
+
+
+@pytest.fixture
+def with_index(monkeypatch, fake_engine):
+    """The product's Elasticsearch, whether the app has the feature or not:
+    the fake engine stands in for it wherever the search asks for it."""
+    monkeypatch.setattr(
+        "splent_io.splent_feature_explore.services.search_engine",
+        lambda: fake_engine,
+    )
+    return fake_engine
+
+
+@pytest.fixture
+def without_index(monkeypatch):
+    """A product with no Elasticsearch, or with ELASTICSEARCH_ENABLED =
+    false, whatever the app has: the search asks the database."""
+    monkeypatch.setattr(
+        "splent_io.splent_feature_explore.services.search_engine", lambda: None
+    )
 
 
 @pytest.fixture

@@ -31,18 +31,22 @@ def _published_years() -> list[int]:
 
 @explore_bp.route("/explore", methods=["GET"])
 def index():
+    from splent_io.splent_feature_explore.services import SearchService
+
     # value -> used by the filter (Enum.value, e.g. "conferencepaper")
     # label -> shown in the select (pretty, e.g. "Conference Paper")
     publication_type_choices = [
         (pt.value, pt.name.replace("_", " ").title()) for pt in PublicationType
     ]
+    service = SearchService()
     return render_template(
         "explore/index.html",
         publication_type_choices=publication_type_choices,
         # The ranges and the orders the features that know the files offer
-        # (facets.py).
-        facets=facets.ranges(),
-        sorts=facets.sorts(),
+        # (facets.py), those the search can give: without an index, explore's
+        # own orders and no range.
+        facets=service.ranges(),
+        sorts=service.sorts(),
         years=_published_years(),
     )
 
@@ -79,7 +83,10 @@ def api_search():
       does not know is ignored. A request that breaks the schema gets a 400
       naming the parameters. Past the first 10000 results, follow next.
       schema_version names the shape of the results; it goes up when a key
-      goes or changes meaning, not when one is added.
+      goes or changes meaning, not when one is added. A hub without a search
+      index answers from its database, with the same keys: a dataset is
+      found by its title, description, tags and authors, a file by its
+      name, and a facet's range or an order a feature adds gets a 400.
     parameters:
       - {name: q, in: query, type: string, maxLength: 200, description: "Words to look for"}
       - {name: page, in: query, type: integer, minimum: 1, default: 1}
@@ -110,8 +117,6 @@ def api_search():
     from splent_io.splent_feature_explore.services import SearchService
 
     try:
-        search_request = parse_search(request.args)
+        return jsonify(SearchService().answer(parse_search(request.args)))
     except InvalidSearch as invalid:
         return jsonify(invalid.to_dict()), 400
-
-    return jsonify(SearchService().answer(search_request))

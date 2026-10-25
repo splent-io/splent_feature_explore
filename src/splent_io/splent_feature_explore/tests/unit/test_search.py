@@ -213,3 +213,15 @@ def test_search_returns_formatted_hits_and_total():
     assert results == [
         {"title": "A", "total_size_in_bytes": 0, "total_size_in_human_format": "0 B"}
     ]
+
+
+def test_an_index_nothing_created_yet_answers_no_result():
+    """/api/v1/search answered a 500 until something was indexed: the index
+    is asked to ignore itself while it is not there."""
+    from conftest import FakeEngine  # noqa: E402 - the tests' own helper
+
+    engine = FakeEngine(missing_index=True)
+    answer = SearchService(engine=engine).answer(SearchRequest())
+
+    assert (answer["results"], answer["total"], answer["next"]) == ([], 0, None)
+    assert answer["facets"] == {"type": {"dataset": 0, "hubfile": 0}}

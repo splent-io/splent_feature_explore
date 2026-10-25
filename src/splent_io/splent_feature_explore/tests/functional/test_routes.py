@@ -18,7 +18,9 @@ def test_explore_page_lists_the_publication_types(test_client):
     assert "explore.bundle.js" in body
 
 
-def test_the_page_offers_a_range_per_facet_with_a_label(test_client, isolated_facets):
+def test_the_page_offers_a_range_per_facet_with_a_label(
+    test_client, isolated_facets, with_index
+):
     """The facets come from the features that know the files: explore draws
     a range for each, and none for a value a hit only carries."""
     isolated_facets.register_facet("stars", "Number of stars", field="stars", order=20)
@@ -34,7 +36,7 @@ def test_the_page_offers_a_range_per_facet_with_a_label(test_client, isolated_fa
 
 
 def test_the_page_offers_the_registered_orders_best_match_first(
-    test_client, isolated_facets
+    test_client, isolated_facets, with_index
 ):
     isolated_facets.register_sort("most_liked", "Most liked", {"net_likes": "desc"})
 
@@ -43,6 +45,23 @@ def test_the_page_offers_the_registered_orders_best_match_first(
 
     assert select.index('value="relevance"') < select.index('value="newest"')
     assert 'value="most_liked"' in select
+
+
+def test_without_an_index_the_page_offers_what_the_database_gives(
+    test_client, isolated_facets, without_index
+):
+    """No range, since the facets' values are the index's, and explore's
+    own orders, not the ones the features order the index by."""
+    isolated_facets.register_facet("stars", "Number of stars", field="stars")
+    isolated_facets.register_sort("most_liked", "Most liked", {"net_likes": "desc"})
+
+    body = test_client.get("/explore").data.decode()
+    select = body[body.index('id="filter-sorting"') :]
+
+    assert "stars_min" not in body
+    assert 'value="most_liked"' not in select
+    for own in ("relevance", "newest", "oldest"):
+        assert f'value="{own}"' in select
 
 
 def test_the_years_offered_are_those_of_the_public_datasets(
@@ -105,6 +124,31 @@ def test_api_search_refuses_a_request_out_of_its_schema(test_client, isolated_fa
     search.assert_not_called()
 
 
+def test_api_search_refuses_what_a_hub_without_an_index_cannot_do(
+    test_client, isolated_facets, without_index
+):
+    """A facet's range and an order a feature adds: a 400 that names them,
+    not an answer that narrows or orders by nothing."""
+    isolated_facets.register_facet("features", "Features", field="number_of_features")
+    isolated_facets.register_sort("most_liked", "Most liked", {"net_likes": "desc"})
+
+    response = test_client.get("/api/v1/search?features_min=3&sorting=most_liked")
+
+    assert response.status_code == 400
+    body = response.get_json()
+    assert body["error"] == "invalid_request"
+    assert set(body["fields"]) == {"features_min", "sorting"}
+
+
+def test_api_search_answers_nothing_before_the_index_exists(test_client, with_index):
+    with_index.missing_index = True
+
+    response = test_client.get("/api/v1/search?q=pizza")
+
+    assert response.status_code == 200
+    assert response.get_json()["total"] == 0
+
+
 def test_api_search_answers_get_only(test_client):
     assert test_client.post("/api/v1/search").status_code == 405
 
@@ -127,6 +171,22 @@ def test_legacy_search_reports_an_engine_failure(test_client):
 
     assert response.status_code == 500
     assert response.get_json() == {"error": "down"}
+
+
+def test_without_an_index_the_search_answers_from_the_database(
+    test_client, make_user, make_dataset, without_index
+):
+    """A hub without Elasticsearch: /api/v1/search, the header search box's
+    /search and the explore page answer, from the database."""
+    with test_client.application.app_context():
+        make_dataset(make_user(), title="Pizza models")
+
+    api = test_client.get("/api/v1/search?q=pizza").get_json()
+    box = test_client.get("/search?q=pizza").get_json()
+
+    assert [result["title"] for result in api["results"]] == ["Pizza models"]
+    assert box == {"results": api["results"], "total": 1}
+    assert test_client.get("/explore").status_code == 200
 
 
 def test_layout_has_the_header_search(test_app):

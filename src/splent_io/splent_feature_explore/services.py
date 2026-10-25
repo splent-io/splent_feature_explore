@@ -4,7 +4,10 @@ One index for datasets and their files, with uvlhub's analyzers and
 mapping, filled from the database and searched by /explore, the header
 search box and /api/v1/search. The generic feature owns the connection and
 the per-product index prefix; this one owns what goes in and how it is
-queried. What a dataset or a file is narrowed by besides (the number of UVL
+queried. elasticsearch is optional: a product without it, or with
+ELASTICSEARCH_ENABLED = false, has no index, nothing is indexed, and the
+search asks the database instead (database_search.py), with the same
+answer. What a dataset or a file is narrowed by besides (the number of UVL
 models, of features, the votes) comes from the features that know it,
 through the facet registry (facets.py), so the index holds what the
 product's features know and explore names none of them.
@@ -27,13 +30,15 @@ host it is asked at (_format_hit).
 import logging
 from datetime import datetime
 
+from flask import current_app
 from splent_framework.rich_text import sanitize_html
+from splent_framework.services.service_locator import get_service_class
 
 from splent_io.splent_feature_dataset.access import DatasetAccessPolicy
 from splent_io.splent_feature_dataset.models import public_authors
 from splent_io.splent_feature_dataset.urls import landing_path, site_root
-from splent_io.splent_feature_elasticsearch.services import ElasticsearchService
 from splent_io.splent_feature_explore import facets
+from splent_io.splent_feature_explore.database_search import SORTS, DatabaseSearch
 from splent_io.splent_feature_explore.schema import (
     SearchRequest,
     encode_cursor,
@@ -113,6 +118,18 @@ INDEX_BODY = {
 _mapped: set[str] = set()
 
 
+def search_engine():
+    """The product's Elasticsearch, splent_feature_elasticsearch's service,
+    or None when the product has no such feature or switches it off
+    (ELASTICSEARCH_ENABLED = false). It is asked for by name, so explore
+    imports without it."""
+    try:
+        engine = get_service_class(current_app, "ElasticsearchService")()
+    except (KeyError, RuntimeError):  # not installed, or no app to ask
+        return None
+    return engine if engine.enabled else None
+
+
 def index_body() -> dict:
     """INDEX_BODY with the fields of the registered facets."""
     properties = {**INDEX_BODY["mappings"]["properties"], **facets.mapping()}
@@ -163,10 +180,15 @@ def _identity(dataset) -> dict:
 
 
 class SearchService:
-    """Owns no relational entity: the index is derived from the database."""
+    """Owns no relational entity: the index is derived from the database.
 
-    def __init__(self, engine: ElasticsearchService | None = None):
-        self.engine = engine or ElasticsearchService()
+    ``engine`` is the product's Elasticsearch (search_engine), or None for
+    a product without one: then what indexes does nothing, and the search
+    asks the database.
+    """
+
+    def __init__(self, engine=None):
+        self.engine = engine if engine is not None else search_engine()
 
     def create_index_if_not_exists(self) -> bool:
         """Create the index with uvlhub's analyzers and mapping. Idempotent.
@@ -179,6 +201,8 @@ class SearchService:
         registered. A field it holds with another type stays as it is, and
         the log says so: `splent feature:explore reset` builds it again.
         """
+        if self.engine is None:
+            return False
         client = self.engine._client()
         name = self.engine.index_name(INDEX)
         with self.engine._translated_errors():
@@ -203,16 +227,22 @@ class SearchService:
             return False
 
     def reset_index(self) -> None:
+        if self.engine is None:
+            return
         self.engine.delete_index(INDEX)
         _mapped.discard(self.engine.index_name(INDEX))
         self.create_index_if_not_exists()
 
     def delete_document(self, doc_id: str) -> None:
+        if self.engine is None:
+            return
         self.engine.delete_document(INDEX, doc_id)
 
     def delete_by_dataset_id(self, dataset_id: int) -> None:
         """Drop what the index holds of a dataset that is gone: its files,
         and the lineage it shows or starts."""
+        if self.engine is None:
+            return
         self.engine.delete_by_query(
             INDEX,
             {
@@ -353,6 +383,8 @@ class SearchService:
 
     def index_dataset(self, dataset):
         """Index the lineage of ``dataset``, whichever of its versions it is."""
+        if self.engine is None:
+            return
         doc = self.dataset_document(dataset)
         if doc is None:
             logger.info(
@@ -366,6 +398,8 @@ class SearchService:
         )
 
     def index_hubfile(self, hubfile):
+        if self.engine is None:
+            return
         doc = self.hubfile_document(hubfile)
         if doc is None:
             logger.info(
@@ -384,6 +418,8 @@ class SearchService:
         with its files. A version published, edited or withdrawn goes
         through here, since each can change which version the lineage
         shows."""
+        if self.engine is None:
+            return
         self.create_index_if_not_exists()
         self._forget_lineage(dataset)
         shown = shown_version(dataset)
@@ -414,7 +450,9 @@ class SearchService:
 
     def reindex_all(self) -> tuple[int, int]:
         """Index every lineage and its files, in bulk. Answers how many
-        lineages and how many files went in."""
+        lineages and how many files went in: none without an index."""
+        if self.engine is None:
+            return 0, 0
         self.create_index_if_not_exists()
         counted = {"dataset": 0, "hubfile": 0}
 
@@ -446,7 +484,10 @@ class SearchService:
     def answer(self, request: SearchRequest) -> dict:
         """What /api/v1/search answers for ``request``: the results, their
         total, the counts of each type of document, and where the next page
-        starts."""
+        starts. Without an index the database answers, and refuses what it
+        cannot do (InvalidSearch)."""
+        if self.engine is None:
+            return DatabaseSearch(self).answer(request)
         body = self.query_body(request)
         response = self._run(body)
         hits = response["hits"]
@@ -473,6 +514,18 @@ class SearchService:
             "facets": {"type": types},
             "next": nxt,
         }
+
+    def ranges(self) -> list:
+        """The facets the explore page narrows by: none without an index,
+        whose documents are where their values are."""
+        return facets.ranges() if self.engine is not None else []
+
+    def sorts(self) -> list:
+        """The orders the explore page offers: without an index, those the
+        database gives (explore's own)."""
+        if self.engine is not None:
+            return facets.sorts()
+        return [sort for sort in facets.sorts() if sort.key in SORTS]
 
     def query_body(self, request: SearchRequest) -> dict:
         must_clauses = []
@@ -573,10 +626,15 @@ class SearchService:
 
     def _run(self, body: dict) -> dict:
         """Ask the index, aggregations included, which the elasticsearch
-        feature's search() leaves out of its answer."""
+        feature's search() leaves out of its answer. An index nothing has
+        created yet answers no result, not a 404 (ignore_unavailable)."""
         client = self.engine._client()
         with self.engine._translated_errors():
-            response = client.search(index=self.engine.index_name(INDEX), body=body)
+            response = client.search(
+                index=self.engine.index_name(INDEX),
+                body=body,
+                ignore_unavailable=True,
+            )
         total = response["hits"]["total"]
         if isinstance(total, dict):  # ES >= 7 shape: {"value": n, "relation": "eq"}
             total = total.get("value", 0)
