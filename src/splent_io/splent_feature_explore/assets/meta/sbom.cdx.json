@@ -1,0 +1,74 @@
+{
+  "bomFormat": "CycloneDX",
+  "specVersion": "1.5",
+  "serialNumber": "urn:uuid:ef7bb48b-b668-4d6a-9edf-d3217f55e070",
+  "version": 1,
+  "metadata": {
+    "timestamp": "2026-10-25T20:32:25+00:00",
+    "tools": {
+      "components": [
+        {
+          "type": "application",
+          "name": "splent_cli",
+          "version": "1.49.0"
+        }
+      ]
+    },
+    "component": {
+      "type": "library",
+      "bom-ref": "pkg:pypi/splent_feature_explore@0.9.0",
+      "name": "splent_feature_explore",
+      "version": "0.9.0",
+      "purl": "pkg:pypi/splent_feature_explore@0.9.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "LGPL-3.0-or-later"
+          }
+        }
+      ]
+    }
+  },
+  "components": [
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/mustache@4.2.0",
+      "name": "mustache",
+      "version": "4.2.0",
+      "purl": "pkg:npm/mustache@4.2.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "splent:origin",
+          "value": "feature"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/webpack@5.112.2",
+      "name": "webpack",
+      "version": "5.112.2",
+      "purl": "pkg:npm/webpack@5.112.2",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "splent:origin",
+          "value": "toolchain"
+        }
+      ]
+    }
+  ]
+}
