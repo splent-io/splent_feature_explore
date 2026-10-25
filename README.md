@@ -14,6 +14,16 @@ product starts. What this feature provides and requires is listed in the
 splent feature:add splent_feature_explore
 ```
 
+It requires dataset 0.10.0 or later and hubfile, and works with
+elasticsearch and rating when the product has them. Its one setting,
+`EXPLORE_HEADER_SEARCH` (a bool, `true`, the product's decision), says
+whether the header carries its search box. In the OpenHubs line it is an
+optional feature of `repositorio`, with `explore => dataset` and
+`explore => hubfile`, since the index holds datasets and their files.
+`docs/openhubs_spl.uvl.patch` drops `explore => elasticsearch`, which the
+working copy of the model has done (version 15), so a light hub runs no
+search node; the published version 9 still has it.
+
 ## Menus
 
 explore registers one entry in the framework's menu registry.
