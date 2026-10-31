@@ -31,7 +31,7 @@ def index():
         "explore/index.html",
         args=request.args,
         sources=service.sources(),
-        groups=service.facet_groups(),
+        panel=service.panel(first["facets"], request.args),
         sorts=service.sorts(),
         sorting=asked.sorting,
         counts=first["facets"],

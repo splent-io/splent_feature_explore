@@ -42,27 +42,48 @@ def _values(fieldset):
 def test_the_page_draws_the_facets_under_the_heading_of_their_group(
     test_client, notes_hub
 ):
-    """A facet with no group comes first, with no heading; the others under
-    their group's, the groups in the order of their first facet, so a facet
-    of a group placed after another group still joins its own."""
+    """Each group folds under its heading, the groups in the order of their
+    first facet, so a facet of a group placed after another group still
+    joins its own; the facets with no group gather under one of their own.
+    The first group opens, the others wait folded."""
     body = test_client.get("/explore").get_data(as_text=True)
     filters = body[body.index('id="filters-title"') : body.index('id="clear-filters"')]
-    headings = re.findall(r"<h3[^>]*>([^<]*)</h3>", filters)
+    headings = re.findall(
+        r'<summary class="explore-group-title">([^<]*)</summary>', filters
+    )
     order = [
         filters.index(mark)
         for mark in (
             'data-facet="written"',
-            ">About the notes</h3>",
+            ">About the notes</summary>",
             'data-facet="topic"',
             'data-facet="pages"',
             'data-facet="reviewed"',
-            ">Reach</h3>",
+            ">Reach</summary>",
             'data-facet="views"',
         )
     ]
+    opened = re.findall(r'<details class="explore-group"( open)?', filters)
 
-    assert headings == ["About the notes", "Reach"]
+    assert headings == ["More filters", "About the notes", "Reach"]
     assert order == sorted(order)
+    assert opened == [" open", "", ""]
+
+
+def test_a_facet_with_nothing_to_offer_hides_and_a_choice_opens_its_group(
+    test_client, notes_hub
+):
+    """Looking in the photos, the notes' facets have nothing to offer and
+    hide; a choice made opens the group it belongs to."""
+    photos = test_client.get("/explore?type=photos").get_data(as_text=True)
+    topic = re.search(r'<fieldset[^>]*data-facet="topic"[^>]*>', photos).group(0)
+    assert " hidden" in topic
+
+    chosen = test_client.get("/explore?views_min=1").get_data(as_text=True)
+    reach = re.search(
+        r'<details class="explore-group"[^>]*>\s*<summary[^>]*>Reach<', chosen
+    )
+    assert reach and " open" in reach.group(0)
 
 
 def test_each_facet_is_drawn_by_its_kind_with_what_each_choice_leaves(

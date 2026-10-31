@@ -45,11 +45,19 @@
 
           {#- The facets the features register, under the heading of their
               group (the datasets', the models'), each drawn by its kind. -#}
-          {% for group, members in groups %}
-          {% if group %}<h3 class="h6 text-body-secondary text-uppercase small mt-3 mb-2">{{ group }}</h3>{% endif %}
-          {% for facet in members %}
-          {{ facet_control(facet, counts, args) }}
-          {% endfor %}
+          {#- Each group folds (a details element, open on the first group and
+              on any with a choice made); a facet with nothing to offer and
+              nothing chosen hides, and its group with it (services.panel,
+              and scripts.js after every answer). -#}
+          {% for group in panel %}
+          <details class="explore-group"{{ ' open' if group.open else '' }}{{ ' hidden' if group.hidden else '' }} data-facet-group>
+            <summary class="explore-group-title">{{ group.label or _('More filters') }}</summary>
+            <div class="explore-group-body">
+            {% for item in group.facets %}
+            {{ facet_control(item.facet, counts, args, item.hidden) }}
+            {% endfor %}
+            </div>
+          </details>
           {% endfor %}
 
           <noscript><button type="submit" class="btn btn-primary w-100 mb-2">{{ _('Apply the filters') }}</button></noscript>

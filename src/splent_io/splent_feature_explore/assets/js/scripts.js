@@ -419,6 +419,22 @@ function drawCounts(facets) {
             if (input) input.placeholder = bounds[end] != null ? Math.round(bounds[end]) : '';
         });
     });
+    // A facet with nothing to offer and nothing chosen hides, and a group
+    // whose facets all hide with it.
+    document.querySelectorAll('fieldset[data-facet]').forEach((set) => {
+        const found = facets[set.dataset.facet];
+        const kind = set.dataset.facetKind;
+        let has;
+        if (kind === 'range') has = !!found && (found.min != null || found.max != null);
+        else if (kind === 'boolean') has = (found || []).some((item) => item.value === true && item.count);
+        else has = Array.isArray(found) && found.length > 0;
+        const chosen = Array.from(set.querySelectorAll('input')).some((input) =>
+            (input.type === 'checkbox' ? input.checked : input.value.trim() !== ''));
+        set.hidden = !has && !chosen;
+    });
+    document.querySelectorAll('[data-facet-group]').forEach((group) => {
+        group.hidden = Array.from(group.querySelectorAll('fieldset[data-facet]')).every((set) => set.hidden);
+    });
     const sources = facets.type || {};
     document.querySelectorAll('[data-source-count]').forEach((span) => {
         const n = sources[span.dataset.sourceCount];

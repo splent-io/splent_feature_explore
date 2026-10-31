@@ -36,9 +36,9 @@
 </ul>
 {% endmacro %}
 
-{% macro facet_control(facet, counts, args) %}
+{% macro facet_control(facet, counts, args, hidden=false) %}
 {% set found = counts.get(facet.key) %}
-<fieldset class="filter-spacing explore-facet" data-facet="{{ facet.key }}" data-facet-kind="{{ facet.kind }}">
+<fieldset class="filter-spacing explore-facet" data-facet="{{ facet.key }}" data-facet-kind="{{ facet.kind }}"{{ ' hidden' if hidden else '' }}>
   {% if facet.kind == 'boolean' %}
     {% set yes = (found or []) | selectattr('value') | list %}
     <div class="form-check">

@@ -149,3 +149,61 @@
 .orcid-icon {
     color: #a6ce39;
 }
+
+/* ── The filters' groups ────────────────────────────────────────────────── */
+
+/* Each group folds under its heading, a details element: the page opens
+   the first and those with a choice made, the reader the others. */
+.explore-group {
+    border-top: 1px solid var(--hub-border-color, #f1f1f4);
+    padding: 0.75rem 0;
+}
+
+.explore-group:first-of-type {
+    border-top: 0;
+    padding-top: 0;
+}
+
+.explore-group-title {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    cursor: pointer;
+    font-size: 0.8rem;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--hub-text-muted, #646c82);
+    list-style: none;
+}
+
+.explore-group-title::-webkit-details-marker {
+    display: none;
+}
+
+/* A chevron that turns as the group opens. */
+.explore-group-title::after {
+    content: "";
+    width: 0.45rem;
+    height: 0.45rem;
+    border-right: 2px solid currentColor;
+    border-bottom: 2px solid currentColor;
+    transform: rotate(45deg);
+    transition: transform 0.15s ease;
+    margin-right: 0.2rem;
+}
+
+.explore-group[open] > .explore-group-title::after {
+    transform: rotate(-135deg);
+}
+
+.explore-group-body {
+    padding-top: 0.75rem;
+}
+
+/* The least and most there are, offered in a range's empty boxes: a hint
+   in grey, never mistaken for a value typed. */
+.explore-facet input::placeholder {
+    color: var(--hub-gray-500, #99a1b7);
+    opacity: 1;
+}

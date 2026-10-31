@@ -80,6 +80,52 @@ class ExploreService:
                 groups.append((facet.group, [facet]))
         return groups
 
+    @classmethod
+    def panel(cls, counts: dict, args) -> list[dict]:
+        """The filters as the page draws them: each group with its facets,
+        whether it opens (the first, and any with a choice made) and
+        whether it shows at all. A facet with nothing to offer and nothing
+        chosen hides (the datasets' facets while looking in the files), and
+        a group of such facets with it."""
+        groups = []
+        for label, members in cls.facet_groups():
+            facets = []
+            for facet in members:
+                found = counts.get(facet.key)
+                names = (
+                    facet.key,
+                    f"{facet.key}_min",
+                    f"{facet.key}_max",
+                    f"{facet.key}_from",
+                    f"{facet.key}_to",
+                )
+                chosen = any(str(args.get(name) or "").strip() for name in names)
+                if facet.kind == "range":
+                    has = bool(found) and any(
+                        found.get(end) is not None for end in ("min", "max")
+                    )
+                elif facet.kind == "boolean":
+                    has = any(
+                        v.get("value") is True and v.get("count") for v in found or []
+                    )
+                else:
+                    has = bool(found)
+                facets.append(
+                    {"facet": facet, "chosen": chosen, "hidden": not has and not chosen}
+                )
+            groups.append(
+                {
+                    "label": label,
+                    "facets": facets,
+                    "hidden": all(item["hidden"] for item in facets),
+                    "chosen": any(item["chosen"] for item in facets),
+                }
+            )
+        shown = [group for group in groups if not group["hidden"]]
+        for group in groups:
+            group["open"] = group["chosen"] or (bool(shown) and group is shown[0])
+        return groups
+
     @staticmethod
     def sorts() -> list:
         """The orders the page offers: the best match, then the registered."""
