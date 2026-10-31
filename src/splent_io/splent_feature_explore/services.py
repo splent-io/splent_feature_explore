@@ -719,6 +719,16 @@ class SearchService:
             source.setdefault(
                 "identifier_label", "DOI" if source.get("dataset_doi") else "ID"
             )
+        # What a dataset's identifier pill shows and copies, as dataset's
+        # own pill does: a DOI as itself, copied as https://doi.org/<doi>
+        # (DataCite's display guidelines); an identifier of the hub's own as
+        # its landing.
+        if source.get("type") == "dataset":
+            doi = source.get("dataset_doi")
+            source["identifier_text"] = doi or landing or source.get("url")
+            source["identifier_copy"] = (
+                f"https://doi.org/{doi}" if doi else source.get("url")
+            )
 
         if source.get("description"):
             source["description"] = str(sanitize_html(source["description"]))
