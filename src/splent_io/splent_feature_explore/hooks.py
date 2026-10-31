@@ -25,7 +25,7 @@ from splent_framework.params import param
 
 def explore_stylesheet():
     href = url_for("explore.assets", subfolder="css", filename="explore.css")
-    return Markup(f'<link rel="stylesheet" href="{href}">')
+    return Markup('<link rel="stylesheet" href="{}">').format(href)
 
 
 def _header_search_on() -> bool:
@@ -46,7 +46,7 @@ def header_search_script():
     if not _header_search_on():
         return ""
     src = url_for("explore.assets", subfolder="js", filename="header_search.js")
-    return Markup(f'<script src="{src}" nonce="{csp_nonce()}"></script>')
+    return Markup('<script src="{}" nonce="{}"></script>').format(src, csp_nonce())
 
 
 register_template_hook("layout.head.css", explore_stylesheet)
