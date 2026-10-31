@@ -20,8 +20,8 @@ def _filters(body):
 
 
 def test_human_readable_size_formats_bytes():
-    assert SearchService._human_readable_size(0) == "0 B"
-    assert SearchService._human_readable_size(1024) == "1.0 KB"
+    assert SearchService._human_readable_size(0) == "0 bytes"
+    assert SearchService._human_readable_size(1024) == "1 KB"
     assert SearchService._human_readable_size(None) == ""
 
 
@@ -50,7 +50,7 @@ def test_format_hit_humanises_date_and_size():
     }
     source = SearchService._format_hit(hit)
     assert source["created_at"] == "01 May 2024, 10:30"
-    assert source["total_size_in_human_format"] == "2.0 KB"
+    assert source["total_size_in_human_format"] == "2 KB"
     assert "doc_key" not in source
 
 
@@ -211,7 +211,11 @@ def test_search_returns_formatted_hits_and_total():
     results, total = SearchService(engine=engine).search(SearchRequest())
     assert total == 7
     assert results == [
-        {"title": "A", "total_size_in_bytes": 0, "total_size_in_human_format": "0 B"}
+        {
+            "title": "A",
+            "total_size_in_bytes": 0,
+            "total_size_in_human_format": "0 bytes",
+        }
     ]
 
 

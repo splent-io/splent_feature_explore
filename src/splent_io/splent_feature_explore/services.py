@@ -734,10 +734,13 @@ class SearchService:
             source["description"] = str(sanitize_html(source["description"]))
 
         if "created_at" in source:
+            # In the reader's language, as the pages write dates (W13).
+            from splent_framework.dates import format_datetime
+
             try:
-                source["created_at"] = datetime.fromisoformat(
-                    source["created_at"]
-                ).strftime("%d %b %Y, %H:%M")
+                source["created_at"] = format_datetime(
+                    datetime.fromisoformat(source["created_at"])
+                )
             except Exception:
                 pass
 
@@ -750,15 +753,10 @@ class SearchService:
 
     @staticmethod
     def _human_readable_size(size_bytes):
-        if size_bytes is None:
-            return ""
-        if size_bytes == 0:
-            return "0 B"
-        size_name = ("B", "KB", "MB", "GB", "TB")
-        i = int(min(len(size_name) - 1, max(0, (size_bytes.bit_length() - 1) // 10)))
-        p = 1 << (i * 10)
-        s = round(size_bytes / p, 2)
-        return f"{s} {size_name[i]}"
+        """The framework's format_size, the way every page says a size."""
+        from splent_framework.sizes import format_size
+
+        return format_size(size_bytes)
 
 
 #: The name of explore 0.5 and before, under which uvl's seeder asks the
