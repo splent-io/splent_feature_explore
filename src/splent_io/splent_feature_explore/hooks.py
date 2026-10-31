@@ -56,25 +56,31 @@ register_template_hook("dataset.home.actions", explore_more_datasets)
 
 
 def search_index_card():
-    """The index against the database, for an administrator: the public
-    datasets it holds and those the hub has, and a button that reindexes
-    them when they differ. Nothing without an index."""
+    """What the search holds of each public source, for an administrator,
+    and a button that builds it again. Nothing when there is no search."""
     from flask_login import current_user
 
-    from splent_io.splent_feature_explore.services import SearchService
+    from splent_io.splent_feature_explore.services import (
+        ExploreService,
+        SearchUnavailable,
+    )
 
     if getattr(current_user, "role", None) != "admin":
         return ""
-    service = SearchService()
-    if service.engine is None:
+    service = ExploreService()
+    try:
+        search = service.search()
+    except SearchUnavailable:
         return ""
     try:
-        indexed = service.index_counts()
+        held = service.index_counts()
     except Exception:  # noqa: BLE001 - a node down must not break the panel
-        indexed = None
-    public = service.public_dataset_count()
+        held = None
     return render_template(
-        "hooks/admin_index_card.html", indexed=indexed, public=public
+        "hooks/admin_index_card.html",
+        held=held,
+        sources=service.sources(),
+        engine=search.available(),
     )
 
 

@@ -1,0 +1,69 @@
+{#- One control per facet the features register, by its kind, each input
+    named as its parameter of /api/v1/search, with how many results each
+    value leaves (counts, the first answer's; the page's script refreshes
+    them). A list keeps the values already chosen even when the words leave
+    none of them, so a choice can always be undone. -#}
+
+{% macro checked(args, key, value) -%}
+{%- set chosen = [] -%}
+{%- for item in args.getlist(key) if args.getlist is defined -%}
+{%- for part in item.split(',') -%}{%- set _ = chosen.append(part.strip()) -%}{%- endfor -%}
+{%- endfor -%}
+{{- ' checked' if (value | string) in chosen else '' -}}
+{%- endmacro %}
+
+{% macro values_list(facet, values, args) %}
+{#- The values chosen that the answer left out, with no result, kept so
+    the page's script still searches with them and they can be undone. -#}
+{%- set shown = values | map(attribute='value') | map('string') | list -%}
+{%- set kept = [] -%}
+{%- for item in args.getlist(facet.key) if args.getlist is defined -%}
+{%- for part in item.split(',') if part.strip() and part.strip() not in shown -%}
+{%- set _ = shown.append(part.strip()) -%}
+{%- set _ = kept.append({'value': part.strip(), 'label': facet.label_of(part.strip()), 'count': 0}) -%}
+{%- endfor -%}
+{%- endfor -%}
+<ul class="list-unstyled mb-0 explore-facet-values" data-facet-list="{{ facet.key }}" data-facet-kind="{{ facet.kind }}">
+  {% for item in values | list + kept %}
+  <li class="form-check">
+    <input class="form-check-input" type="checkbox" id="facet-{{ facet.key }}-{{ loop.index }}"
+           name="{{ facet.key }}" value="{{ item.value }}"{{ checked(args, facet.key, item.value) }}>
+    <label class="form-check-label d-flex justify-content-between gap-2" for="facet-{{ facet.key }}-{{ loop.index }}">
+      <span>{{ item.label }}</span><span class="text-body-secondary small" data-count>{{ item.count }}</span>
+    </label>
+  </li>
+  {% endfor %}
+</ul>
+{% endmacro %}
+
+{% macro facet_control(facet, counts, args) %}
+{% set found = counts.get(facet.key) %}
+<fieldset class="filter-spacing explore-facet" data-facet="{{ facet.key }}" data-facet-kind="{{ facet.kind }}">
+  {% if facet.kind == 'boolean' %}
+    {% set yes = (found or []) | selectattr('value') | list %}
+    <div class="form-check">
+      <input class="form-check-input" type="checkbox" id="facet-{{ facet.key }}" name="{{ facet.key }}" value="true"{{ ' checked' if args.get(facet.key) in ('true', '1') else '' }}>
+      <label class="form-check-label d-flex justify-content-between gap-2" for="facet-{{ facet.key }}">
+        <span>{{ facet.label }}</span><span class="text-body-secondary small" data-count>{{ yes[0].count if yes else 0 }}</span>
+      </label>
+    </div>
+    {% if facet.help %}<div class="form-text">{{ facet.help }}</div>{% endif %}
+  {% elif facet.kind == 'range' %}
+    <legend class="form-label fs-6 mb-1">{{ facet.label }}</legend>
+    <div class="d-flex gap-2">
+      {% for end, words in (('min', _('At least')), ('max', _('At most'))) %}
+      <div class="flex-fill">
+        <label class="form-text d-block filter-sublabel" for="facet-{{ facet.key }}-{{ end }}">{{ words }}</label>
+        <input id="facet-{{ facet.key }}-{{ end }}" name="{{ facet.key }}_{{ end }}" type="number" class="form-control" min="0" inputmode="numeric"
+               value="{{ args.get(facet.key ~ '_' ~ end, '') }}"
+               placeholder="{{ (found or {}).get(end) | int if (found or {}).get(end) is not none else '' }}">
+      </div>
+      {% endfor %}
+    </div>
+  {% else %}
+    <legend class="form-label fs-6 mb-1">{{ facet.label }}</legend>
+    {{ values_list(facet, found or [], args) }}
+    {% if facet.help %}<div class="form-text">{{ facet.help }}</div>{% endif %}
+  {% endif %}
+</fieldset>
+{% endmacro %}

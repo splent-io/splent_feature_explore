@@ -19,7 +19,6 @@ document.addEventListener('DOMContentLoaded', () => {
     if (!form()) return;
     words = JSON.parse(document.getElementById('explore-config')?.textContent || '{}');
     bindFilters();
-    setupDateValidation();
     runSearch(); // the search the address asks for
 });
 
@@ -34,32 +33,6 @@ function debounce(fn, delay=300) {
     };
 }
 
-function setupDateValidation() {
-    const fromInput = document.getElementById('filter-date-from');
-    const toInput = document.getElementById('filter-date-to');
-    const dateError = document.getElementById('date-error');
-
-    if (!fromInput || !toInput) return;
-
-    const validate = () => {
-        const from = new Date(fromInput.value);
-        const to = new Date(toInput.value);
-
-        if (fromInput.value && toInput.value && to < from) {
-            dateError.classList.remove('d-none');
-            toInput.classList.add('is-invalid');
-            toInput.setAttribute('aria-invalid', 'true');
-        } else {
-            dateError.classList.add('d-none');
-            toInput.classList.remove('is-invalid');
-            toInput.removeAttribute('aria-invalid');
-        }
-    };
-
-    fromInput.addEventListener('change', validate);
-    toInput.addEventListener('change', validate);
-}
-
 const debouncedSearch = debounce(() => runSearch(true), 300);
 
 function bindFilters() {
@@ -69,7 +42,7 @@ function bindFilters() {
         if (event.target.matches('input[type="search"], input[type="text"], input[type="number"]')) debouncedSearch();
     });
     explore.addEventListener('change', (event) => {
-        if (event.target.matches('select, input[type="date"], input[type="checkbox"]')) runSearch(true);
+        if (event.target.matches('select, input[type="date"], input[type="checkbox"], input[type="radio"]')) runSearch(true);
     });
     explore.addEventListener('submit', (event) => {
         event.preventDefault();
@@ -89,7 +62,7 @@ function bindFilters() {
             clearAll(true);
             return;
         }
-        clearField(explore.elements[chip.dataset.clear]);
+        clearField(document.getElementById(chip.dataset.clear) || explore.elements[chip.dataset.clear]);
         runSearch(true);
         document.getElementById('search-query')?.focus();
     });
@@ -131,8 +104,20 @@ function fieldName(field) {
 
 function fieldValue(field) {
     if (field.tagName === 'SELECT') return field.options[field.selectedIndex]?.text.trim() || field.value;
+    // A value of a facet's list: its label, without its count.
+    if (field.closest('[data-facet-list]')) {
+        return document.querySelector(`label[for="${field.id}"] span`)?.textContent.trim() || field.value;
+    }
     if (field.type === 'checkbox') return '';
     return field.value.trim();
+}
+
+// A value of a facet's list is named by the facet, not by its own label.
+function chipName(field) {
+    if (field.closest('[data-facet-list]')) {
+        return field.closest('fieldset')?.querySelector('legend')?.textContent.trim() || field.name;
+    }
+    return fieldName(field);
 }
 
 // The filters in force (the words and the order apart), each a button that
@@ -141,16 +126,16 @@ function drawApplied() {
     const holder = document.getElementById('applied-filters');
     if (!holder) return 0;
     const applied = Array.from(form().elements).filter((field) => field.name
-        && !['q', 'sorting'].includes(field.name)
-        && (field.type === 'checkbox' ? field.checked : field.value.trim()));
+        && !['q', 'sorting', 'type'].includes(field.name)
+        && (field.type === 'checkbox' || field.type === 'radio' ? field.checked : field.value.trim()));
     const chips = applied.map((field) => {
         const chip = document.createElement('button');
         chip.type = 'button';
         chip.className = 'btn btn-sm btn-light explore-chip';
-        chip.dataset.clear = field.name;
+        chip.dataset.clear = field.id || field.name;
         const name = document.createElement('span');
         name.className = 'text-body-secondary';
-        name.textContent = fieldName(field);
+        name.textContent = chipName(field);
         const value = fieldValue(field);
         const close = document.createElement('span');
         close.setAttribute('aria-hidden', 'true');
@@ -159,7 +144,7 @@ function drawApplied() {
         chip.append(name);
         if (value) chip.append(` ${value}`);
         chip.append(close);
-        chip.setAttribute('aria-label', say('remove', { filter: `${fieldName(field)} ${value}`.trim() }));
+        chip.setAttribute('aria-label', say('remove', { filter: `${chipName(field)} ${value}`.trim() }));
         return chip;
     });
     if (chips.length > 1) {
@@ -226,15 +211,6 @@ document.addEventListener('mousedown', () => { isMouseDown = true; });
 document.addEventListener('mouseup', () => { isMouseDown = false; });
 
 function runSearch(reset = true) {
-    const fromInput = document.getElementById('filter-date-from');
-    const toInput = document.getElementById('filter-date-to');
-
-    if (fromInput?.value && toInput?.value && new Date(toInput.value) < new Date(fromInput.value)) {
-        document.getElementById('date-error')?.classList.remove('d-none');
-        toInput.classList.add('is-invalid');
-        return;
-    }
-
     if (reset) {
         currentPage = 1;
         hasMore = true;
@@ -283,7 +259,10 @@ function runSearch(reset = true) {
             const loaded = (currentPage - 1) * pageSize + data.results.length;
             hasMore = data.results.length === pageSize && loaded < (data.total ?? Infinity);
             renderResults(data.results, append);
-            if (reset) sayCount(data.total ?? data.results.length, filters);
+            if (reset) {
+                sayCount(data.total ?? data.results.length, filters);
+                drawCounts(data.facets || {});
+            }
 
             if (data.results.length > 0) {
                 currentPage++;
@@ -332,28 +311,23 @@ function renderResults(results, append = false) {
 
     notFound.classList.add('d-none');
 
-    const datasetTemplate = document.getElementById('result-template').innerHTML;
-    const hubfileTemplate = document.getElementById('hubfile-template').innerHTML;
     const icons = resultIcons();
 
     results.forEach(result => {
-        let html = '';
-        if (result.type === 'dataset') {
-            // The votes are rating's facets: a hub without rating, or that
-            // takes no dislikes, has no such field on its results.
-            const rated = result.likes !== undefined;
-            const disliked = result.dislikes !== undefined;
-            html = Mustache.render(datasetTemplate, { ...result, rated, disliked, icons });
-        } else if (result.type === 'hubfile') {
-            html = Mustache.render(hubfileTemplate, { ...result, icons });
-        }
+        // Each source's own card (the card of its search source). The votes
+        // are rating's: a hub without rating has no such field.
+        const card = document.getElementById(`card-${result.type}`);
+        if (!card) return;
+        const rated = result.likes !== undefined;
+        const disliked = result.dislikes !== undefined;
+        const html = Mustache.render(card.innerHTML, { ...result, rated, disliked, icons });
         // Mustache escaped every value it drew, so the card holds no
         // stored markup until its description slot is filled below.
-        const card = document.createElement('template');
-        card.innerHTML = html;
-        const slot = card.content.querySelector('[data-result-description]');
+        const drawn = document.createElement('template');
+        drawn.innerHTML = html;
+        const slot = drawn.content.querySelector('[data-result-description]');
         if (slot) fillDescription(slot, result.description);
-        container.appendChild(card.content);
+        container.appendChild(drawn.content);
     });
 
     // The shell started the tooltips the page had when it was parsed; the
@@ -389,4 +363,65 @@ function renderSkeletons(count, append = false) {
 
 function clearSkeletons() {
     document.querySelectorAll('.js-skeleton-placeholder').forEach(el => el.remove());
+}
+
+
+// How many results each choice leaves, from the answer: the values of a
+// list drawn again (those chosen kept, so a choice can always be undone),
+// the count of a yes, the least and most of a range as its placeholders,
+// and how many results each source has.
+function drawCounts(facets) {
+    document.querySelectorAll('[data-facet-list]').forEach((list) => {
+        const key = list.dataset.facetList;
+        const values = Array.isArray(facets[key]) ? facets[key] : [];
+        const chosen = Array.from(list.querySelectorAll('input:checked')).map((input) => ({
+            value: input.value,
+            label: document.querySelector(`label[for="${input.id}"] span`)?.textContent || input.value,
+        }));
+        const shown = values.map((item) => ({ value: String(item.value), label: String(item.label), count: item.count }));
+        chosen.forEach((item) => {
+            if (!shown.some((value) => value.value === item.value)) shown.push({ ...item, count: 0 });
+        });
+        const picked = new Set(chosen.map((item) => item.value));
+        list.replaceChildren(...shown.map((item, index) => {
+            const row = document.createElement('li');
+            row.className = 'form-check';
+            const input = document.createElement('input');
+            input.className = 'form-check-input';
+            input.type = 'checkbox';
+            input.id = `facet-${key}-${index + 1}`;
+            input.name = key;
+            input.value = item.value;
+            input.checked = picked.has(item.value);
+            const label = document.createElement('label');
+            label.className = 'form-check-label d-flex justify-content-between gap-2';
+            label.htmlFor = input.id;
+            const name = document.createElement('span');
+            name.textContent = item.label;
+            const count = document.createElement('span');
+            count.className = 'text-body-secondary small';
+            count.dataset.count = '';
+            count.textContent = item.count;
+            label.append(name, count);
+            row.append(input, label);
+            return row;
+        }));
+    });
+    document.querySelectorAll('fieldset[data-facet-kind="boolean"]').forEach((set) => {
+        const yes = (facets[set.dataset.facet] || []).find((item) => item.value === true);
+        const count = set.querySelector('[data-count]');
+        if (count) count.textContent = yes ? yes.count : 0;
+    });
+    document.querySelectorAll('fieldset[data-facet-kind="range"]').forEach((set) => {
+        const bounds = facets[set.dataset.facet] || {};
+        ['min', 'max'].forEach((end) => {
+            const input = set.querySelector(`input[name$="_${end}"]`);
+            if (input) input.placeholder = bounds[end] != null ? Math.round(bounds[end]) : '';
+        });
+    });
+    const sources = facets.type || {};
+    document.querySelectorAll('[data-source-count]').forEach((span) => {
+        const n = sources[span.dataset.sourceCount];
+        span.textContent = n != null ? n : '';
+    });
 }

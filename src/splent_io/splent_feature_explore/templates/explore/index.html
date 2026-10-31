@@ -11,6 +11,7 @@
 {% endblock %}
 
 {% block content %}
+{% from "explore/_facets.html" import facet_control %}
 {#- One GET form with the names /api/v1/search takes (UXA-19): the page
     opens with what the address asks, the script searches as the fields
     change and writes the search back to the address, and without the script
@@ -42,78 +43,14 @@
         <div class="card-body">
           <h2 class="h6 mb-3" id="filters-title">{{ _('Filters') }}</h2>
 
-          <div class="filter-spacing">
-            <label class="form-label" for="filter-publication-type">{{ _('Publication type') }}</label>
-            <select class="form-select" id="filter-publication-type" name="publication_type">
-              <option value="">{{ _('Any') }}</option>
-              {#- The types the public datasets have, not every type Zenodo knows. -#}
-              {% for value, label in publication_types %}
-              <option value="{{ value }}"{% if args.get('publication_type') == value %} selected{% endif %}>{{ label }}</option>
-              {% endfor %}
-            </select>
-          </div>
-
-          <div class="filter-spacing">
-            <label class="form-label" for="filter-tags">{{ _('Tags') }}</label>
-            <input id="filter-tags" name="tags" type="text" class="form-control" value="{{ args.get('tags', '') }}" aria-describedby="filter-tags-help">
-            <div class="form-text" id="filter-tags-help">{{ _('Separate them with commas.') }}</div>
-          </div>
-
-          <fieldset class="filter-spacing">
-            <legend class="form-label fs-6 mb-1">{{ _('Created') }}</legend>
-            {#- Side by side where the panel is wide, one over the other in the
-                narrow column of a wide screen. -#}
-            <div class="row g-2">
-              <div class="col-12 col-sm-6 col-lg-12">
-                <label class="form-text d-block filter-sublabel" for="filter-date-from">{{ _('From') }}</label>
-                <input id="filter-date-from" name="date_from" type="date" class="form-control" value="{{ args.get('date_from', '') }}">
-              </div>
-              <div class="col-12 col-sm-6 col-lg-12">
-                <label class="form-text d-block filter-sublabel" for="filter-date-to">{{ _('To') }}</label>
-                <input id="filter-date-to" name="date_to" type="date" class="form-control" value="{{ args.get('date_to', '') }}" aria-describedby="date-error">
-              </div>
-            </div>
-            <div id="date-error" class="text-danger small mt-1 d-none">
-              {{ icon('triangle-alert', size=14, class_='me-1') }}{{ _('The end date has to be after the start date.') }}
-            </div>
-          </fieldset>
-
-          {#- The ranges the features that know the files offer (facets.py):
-              the number of features (factlabel) and of models (uvl) in
-              uvlhub. Each input is named as its parameter of the API. -#}
-          {% for facet in facets %}
-          <fieldset class="filter-spacing">
-            <legend class="form-label fs-6 mb-1">{{ facet.label }}</legend>
-            <div class="d-flex gap-2">
-              <div class="flex-fill">
-                <label class="form-text d-block filter-sublabel" for="filter-{{ facet.key }}-min">{{ _('At least') }}</label>
-                <input id="filter-{{ facet.key }}-min" name="{{ facet.key }}_min" data-facet-param="{{ facet.key }}_min" type="number" class="form-control" min="0" inputmode="numeric" value="{{ args.get(facet.key ~ '_min', '') }}">
-              </div>
-              <div class="flex-fill">
-                <label class="form-text d-block filter-sublabel" for="filter-{{ facet.key }}-max">{{ _('At most') }}</label>
-                <input id="filter-{{ facet.key }}-max" name="{{ facet.key }}_max" data-facet-param="{{ facet.key }}_max" type="number" class="form-control" min="0" inputmode="numeric" value="{{ args.get(facet.key ~ '_max', '') }}">
-              </div>
-            </div>
-          </fieldset>
+          {#- The facets the features register, under the heading of their
+              group (the datasets', the models'), each drawn by its kind. -#}
+          {% for group, members in groups %}
+          {% if group %}<h3 class="h6 text-body-secondary text-uppercase small mt-3 mb-2">{{ group }}</h3>{% endif %}
+          {% for facet in members %}
+          {{ facet_control(facet, counts, args) }}
           {% endfor %}
-
-          <div class="filter-spacing">
-            <label class="form-label" for="filter-year">{{ _('Year') }}</label>
-            <select class="form-select" id="filter-year" name="year">
-              <option value="">{{ _('Any year') }}</option>
-              {#- The years a public dataset was created in. #}
-              {% for year in years %}
-              <option value="{{ year }}"{% if args.get('year') == year | string %} selected{% endif %}>{{ year }}</option>
-              {% endfor %}
-            </select>
-          </div>
-
-          <div class="filter-spacing">
-            <div class="form-check">
-              <input class="form-check-input" type="checkbox" id="filter-only-authors" name="only_with_authors" value="true"{% if args.get('only_with_authors') == 'true' %} checked{% endif %}>
-              <label class="form-check-label" for="filter-only-authors">{{ _('Only datasets that name their authors') }}</label>
-            </div>
-          </div>
+          {% endfor %}
 
           <noscript><button type="submit" class="btn btn-primary w-100 mb-2">{{ _('Apply the filters') }}</button></noscript>
           <a class="btn btn-outline-secondary w-100" id="clear-filters" href="{{ url_for('explore.index') }}">{{ _('Clear filters') }}</a>
@@ -133,11 +70,24 @@
           {#- explore's orders and those the features add (facets.py):
               the best match first, which without words is the newest. #}
           {% for sort in sorts %}
-          <option value="{{ sort.key }}"{% if args.get('sorting') == sort.key %} selected{% endif %}>{{ sort.label }}</option>
+          <option value="{{ sort.key }}"{% if (args.get('sorting') or sorting) == sort.key %} selected{% endif %}>{{ sort.label }}</option>
           {% endfor %}
         </select>
       </div>
     </div>
+
+    {#- What to look in: everything, or one source (the datasets, the
+        files), with how many results each has. -#}
+    {% if sources | length > 1 %}
+    <div class="btn-group btn-group-sm mb-3 explore-sources" role="radiogroup" aria-label="{{ _('Look in') }}">
+      <input type="radio" class="btn-check" name="type" id="type-all" value=""{{ ' checked' if not args.get('type') else '' }}>
+      <label class="btn btn-outline-secondary" for="type-all">{{ _('Everything') }}</label>
+      {% for source in sources %}
+      <input type="radio" class="btn-check" name="type" id="type-{{ source.key }}" value="{{ source.key }}"{{ ' checked' if args.get('type') == source.key else '' }}>
+      <label class="btn btn-outline-secondary" for="type-{{ source.key }}">{{ source.label }} <span class="text-body-secondary" data-source-count="{{ source.key }}">{{ (counts.get('type') or {}).get(source.key, '') }}</span></label>
+      {% endfor %}
+    </div>
+    {% endif %}
 
     {#- The filters in force, each with its remove button (scripts.js). -#}
     <div class="explore-applied d-flex flex-wrap align-items-center gap-2 mb-3 d-none" id="applied-filters" aria-label="{{ _('Filters in force') }}"></div>
@@ -146,7 +96,7 @@
 
     <!-- Skeleton loader template, cloned while fetching -->
     <template id="dataset-skeleton-template">
-        {% include "dataset/_dataset_skeleton_card.html" %}
+        {% include "explore/_skeleton_card.html" %}
     </template>
 
     <div class="text-center my-4">
@@ -165,199 +115,15 @@
 </div>
 </form>
 
-<!-- Mustache templates. [[& icons.name]] draws a feather icon unescaped:
-     scripts.js passes feather's own SVG under icons, never a stored value. -->
-<script id="result-template" type="x-tmpl-mustache">
-<div class="row">
-  <div class="col-12 mb-4">
-    <div class="card">
-      <div class="card-body">
-
-        <!-- Title + badge -->
-        <div class="d-flex align-items-center justify-content-between">
-          <h3 class="h5 mb-0">
-            <a href="[[url]]">
-              [[title]]
-            </a>
-          </h3>
-          <span class="badge bg-secondary">[[publication_type_label]]</span>
-        </div>
-
-        <!-- Date + ratings -->
-        <p class="text-muted mt-2 mb-1">
-          [[created_at]]
-          [[#rated]]
-          <span class="ms-3" title="Community rating">
-            [[& icons.like]] [[likes]]
-            [[#disliked]]<span class="ms-2">[[& icons.dislike]]</span> [[dislikes]][[/disliked]]
-          </span>
-          [[/rated]]
-        </p>
-
-        <!-- Authors -->
-        [[#authors_is_anonymous]]
-        <div class="row mb-3">
-          <div class="col-12">
-            <p class="text-muted fst-italic">Anonymous</p>
-          </div>
-        </div>
-        [[/authors_is_anonymous]]
-        [[^authors_is_anonymous]]
-        <div class="row mb-3">
-          <div class="col-12">
-            <ul class="list-unstyled mb-0 explore-authors">
-              [[#authors]]
-              <li class="d-flex align-items-center mb-1">
-                [[& icons.author]] &nbsp;
-
-                <span class="me-2">[[name]]</span>
-                [[#affiliation]]
-                <span class="badge bg-light text-muted me-2">
-                  [[affiliation]]
-                </span>
-                [[/affiliation]]
-                [[#orcid]]
-                <a href="https://orcid.org/[[orcid]]"
-                   target="_blank"
-                   class="text-success d-flex align-items-center"
-                   data-bs-toggle="tooltip"
-                   data-bs-placement="top"
-                   title="ORCID: [[orcid]]">
-                  {{ icon('orcid', set='brands', size=14, class_='orcid-icon me-1', label='ORCID') }}
-                </a>
-                [[/orcid]]
-              </li>
-              [[/authors]]
-            </ul>
-          </div>
-        </div>
-        [[/authors_is_anonymous]]
-
-        <!-- Description: the one field that is markup. Every Mustache tag
-             here escapes what it draws, and scripts.js fills this slot from
-             the description the API cleaned. -->
-        <div class="row mb-2">
-          <div class="col-12">
-            <div class="card-text" data-result-description></div>
-          </div>
-        </div>
-
-        <!-- Tags -->
-        <div class="row mb-3">
-          <div class="col-12">
-            [[#tags]]
-            <span class="badge bg-secondary">[[.]]</span>
-            [[/tags]]
-          </div>
-        </div>
-
-        <!-- Botones: View / Download -->
-        <div class="row mt-4">
-          <div class="col-12">
-            <a href="[[url]]"
-               class="btn btn-sm btn-outline-secondary explore-result-button me-2 d-inline-flex align-items-center gap-1">
-              [[& icons.view]]
-              View
-            </a>
-
-            <a href="/datasets/download/[[id]]"
-               class="btn btn-sm btn-outline-secondary explore-result-button d-inline-flex align-items-center gap-1">
-              [[& icons.download]]
-              Download ([[total_size_in_human_format]])
-            </a>
-          </div>
-        </div>
-
-        <!-- Its identifier, as the document names it: DOI, or ID for one
-             of the hub's own (dataset's identifier_label). -->
-        <div class="row mt-3">
-          <div class="col-12">
-            <div class="d-flex align-items-center flex-nowrap gap-2">
-              <div class="doi-pill explore-doi d-inline-flex align-items-stretch flex-grow-1">
-                <span class="doi-pill-label px-2 rounded-start">[[identifier_label]]</span>
-                <a href="[[url]]" target="_blank"
-                   class="doi-pill-value px-2 rounded-end text-truncate flex-grow-1"
-                   title="[[url]]">
-                  [[identifier_text]]
-                </a>
-              </div>
-              <button type="button"
-                      class="btn btn-sm btn-light flex-shrink-0"
-                      data-copy-target="dataset_doi_[[id]]"
-                      data-bs-toggle="tooltip" title="Copy [[identifier_label]]" aria-label="Copy [[identifier_label]]">
-                [[& icons.copy]]
-              </button>
-              <button type="button"
-                      class="btn btn-sm btn-light flex-shrink-0 dataset-qr-trigger"
-                      aria-label="Show QR"
-                      data-dataset-id="[[id]]"
-                      data-doi-url="[[url]]"
-                      data-bs-toggle="tooltip" title="Show QR">
-                {{ icon('qr-code') }}
-              </button>
-              <div id="dataset_doi_[[id]]" hidden>[[identifier_copy]]</div>
-            </div>
-          </div>
-        </div>
-
-      </div>
-    </div>
-  </div>
-</div>
+{#- How each source draws a result: its own Mustache template ([[ ]]),
+    from the feature that owns it (the card of its search source).
+    [[& icons.name]] draws an icon unescaped: scripts.js passes the icon's
+    own SVG, never a stored value. -#}
+{% for source in sources if source.card %}
+<script id="card-{{ source.key }}" type="x-tmpl-mustache">
+{% include source.card %}
 </script>
-
-<script id="hubfile-template" type="x-tmpl-mustache">
-<div class="row">
-  <div class="col-12 mb-4">
-    <div class="card">
-      <div class="card-body">
-
-        <!-- Nombre del archivo + badge -->
-        <div class="d-flex align-items-center justify-content-between">
-          <h3 class="h5 mb-0 text-break">
-            <a href="[[url]]">
-              [[filename]]
-            </a>
-          </h3>
-          <span class="badge bg-primary">[[type_label]]</span>
-        </div>
-
-
-        <!-- Dataset relacionado -->
-        <p class="text-muted mt-2 mb-1">
-          Belongs to
-          <a href="[[landing_path]]">
-            [[dataset_title]]
-          </a>
-        </p>
-
-        <!-- Size + Checksum -->
-        <div class="d-flex flex-wrap align-items-center gap-3 mb-3">
-          <span class="badge bg-light text-muted">
-            Size: [[size_in_human_format]]
-          </span>
-        </div>
-
-        <!-- Botones: View / Download -->
-        <div class="mt-3">
-          <a href="[[url]]"
-             class="btn btn-sm btn-outline-secondary explore-result-button me-2 d-inline-flex align-items-center gap-1">
-            [[& icons.view]]
-            View
-          </a>
-
-          <a href="/hubfiles/download/[[id]]"
-             class="btn btn-sm btn-outline-secondary explore-result-button d-inline-flex align-items-center gap-1">
-            [[& icons.download]]
-            Download ([[size_in_human_format]])
-          </a>
-        </div>
-
-      </div>
-    </div>
-  </div>
-</div>
-</script>
+{% endfor %}
 
 
 {% endblock %}

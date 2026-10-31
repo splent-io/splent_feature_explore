@@ -26,7 +26,7 @@ exclude = ["*.tests", "*.tests.*"]
 cli_version = "1.25.1"
 
 [tool.splent.contract]
-description = "The hub's search: an Elasticsearch index with one document per dataset lineage and the files of the version it shows, ordered by relevance and narrowed by the facets and orders the features that know the files register, or the same answer from the database on a hub without Elasticsearch, the /explore page, /api/v1/search with its declared schema, the header search box, and the datasets as a source of the catalog's search"
+description = "The page of a hub's search: /explore, /api/v1/search with its declared schema and the header search box, over the public sources the features register in the framework's search registry (a hub's datasets and files, their facets and orders), which the search feature browses with Elasticsearch or in memory. It names no kind of material, so another hub explores its own."
 archetype = "light"
 
 [tool.splent.contract.provides]
@@ -35,24 +35,24 @@ blueprints = ["explore_bp"]
 models     = []
 commands   = ["reindex", "reset"]
 hooks      = ["dataset.home.actions", "layout.head.css", "layout.header.menu", "layout.scripts"]
-services   = ["SearchService", "UvlhubSearchService"]
+services   = ["ExploreService", "UvlhubSearchService"]
 signals    = []
 translations = ["es"]
 docker     = []
 
 [tool.splent.contract.provides.commands_help]
-reindex = { usage = "", help = "Reindexes all datasets and hubfiles into the search index." }
-reset = { usage = "", help = "Deletes and recreates the search index, then reindexes all documents." }
+reindex = { usage = "", help = "Builds again what the search holds of every public source." }
+reset = { usage = "", help = "The same as reindex: every source's index is dropped and built again." }
 
 [tool.splent.contract.requires]
-features = ["dataset>=0.10.0", "hubfile", "icons"]
+features = ["search>=0.5.0", "icons"]
 features_manual = ["icons"]
-features_optional = ["elasticsearch", "rating"]
+features_optional = []
 env_vars = []
-signals  = ["dataset-deleted", "dataset-published", "dataset-rated", "dataset-updated", "dataset-withdrawn"]
+signals  = []
 
 [tool.splent.contract.extensible]
-services  = ["SearchService", "UvlhubSearchService"]
+services  = ["ExploreService", "UvlhubSearchService"]
 templates = ["explore/index.html", "hooks/header_search.html", "hooks/home_explore_more.html"]
 models    = []
 hooks     = ["dataset.home.actions", "layout.head.css", "layout.header.menu", "layout.scripts"]

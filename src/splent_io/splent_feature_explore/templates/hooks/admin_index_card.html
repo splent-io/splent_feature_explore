@@ -1,21 +1,25 @@
-{#- The search index against the database, on the admin panel
-    (admin.dashboard.cards). The index follows every publication, edit and
-    withdrawal; this says when it does not, and rebuilds it (UXA-25). -#}
-{% set held = indexed.get('dataset', 0) if indexed else none %}
+{#- What the search holds of each public source, on the admin panel
+    (admin.dashboard.cards). The search follows every publication, edit and
+    withdrawal; this shows what it holds, and rebuilds it (UXA-25). -#}
 <div class="col">
     <div class="card h-100">
         <div class="card-body">
             <h2 class="h6 d-flex align-items-center gap-2 mb-2">{{ icon('search', size=18) }}{{ _('Search index') }}</h2>
             {% if held is none %}
-            <p class="text-danger mb-3">{{ _('The search index does not answer. The search asks the database meanwhile.') }}</p>
-            {% elif held == public %}
-            <p class="mb-3">{{ _('It holds the %(n)s public datasets, and %(files)s files.', n=public, files=indexed.get('hubfile', 0)) }}</p>
+            <p class="text-danger mb-3">{{ _('The search does not answer.') }}</p>
             {% else %}
-            <p class="text-warning-emphasis mb-3">{{ _('It holds %(held)s datasets, and the hub has %(n)s public. Reindex to bring them in step.', held=held, n=public) }}</p>
+            <ul class="list-unstyled mb-2">
+                {% for source in sources %}
+                <li>{{ source.label }} <strong>{{ held.get(source.key, 0) }}</strong></li>
+                {% endfor %}
+            </ul>
+            <p class="small text-body-secondary mb-3">
+                {% if engine %}{{ _('Answered by the search engine.') }}{% else %}{{ _('There is no search engine, so the search reads the hub itself.') }}{% endif %}
+            </p>
             {% endif %}
             <form method="POST" action="{{ url_for('explore.admin_reindex') }}">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                <button type="submit" class="btn btn-sm {{ 'btn-primary' if held != public else 'btn-outline-secondary' }}">{{ _('Reindex') }}</button>
+                <button type="submit" class="btn btn-sm btn-outline-secondary">{{ _('Reindex') }}</button>
             </form>
         </div>
     </div>
