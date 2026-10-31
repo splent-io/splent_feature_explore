@@ -2,11 +2,11 @@
 header search.
 
 Any registered user writes a dataset's title, description, tags and authors,
-and the search index hands them back to every visitor. The explore page
-draws its results with Mustache, which escapes what it draws, and the
-description, the one field that is markup, reaches the page only as the
-search API cleaned it with the framework's sanitize_html. The header search
-builds its rows from elements and text.
+and the search hands them back to every visitor. The explore page draws its
+results with each source's Mustache card, which escapes what it draws, and
+the description, the one field that is markup, reaches the page only as the
+search API serves it, cleaned with the framework's sanitize_html. The
+header search builds its rows from elements and text.
 
 The page scripts run in node here, on the page's own templates or against a
 stand-in for the page, since the suite has no browser.
@@ -19,12 +19,8 @@ import shutil
 import subprocess
 from html.parser import HTMLParser
 from pathlib import Path
-from unittest.mock import patch
 
 import pytest
-
-from splent_io.splent_feature_explore.schema import SearchRequest
-from splent_io.splent_feature_explore.services import SearchService
 
 PACKAGE = Path(__file__).resolve().parents[2]
 ASSETS = PACKAGE / "assets"
@@ -65,7 +61,8 @@ MARKERS = (
     "zzaj",
 )
 
-# A search hit as the index holds it, every stored field hostile.
+# A search result as a card is given it, every stored field hostile: the
+# raw values, as an index built before descriptions were cleaned holds them.
 DATASET_HIT = {
     "type": "dataset",
     "id": 7,
@@ -80,6 +77,8 @@ DATASET_HIT = {
     "pid": "10.1234/stored",
     "pid_scheme": "doi",
     "identifier_label": "DOI",
+    "identifier_text": "10.1234/stored",
+    "identifier_copy": "https://doi.org/10.1234/stored",
     "landing_path": "/doi/10.1234/stored/",
     "url": "http://localhost/doi/10.1234/stored/",
     "publication_type_label": "Book",
@@ -148,13 +147,6 @@ def assert_inert(html):
                 assert not _runs_script(value), f"<{tag} {name}> is {value!r}"
 
 
-def _Engine(*hits):
-    """Answers every search with the given hits, as the index holds them."""
-    from conftest import FakeEngine  # noqa: E402 - the tests' own helper
-
-    return FakeEngine(hits=list(hits))
-
-
 def _node():
     node = shutil.which("node")
     if node is None:
@@ -177,34 +169,40 @@ def _run_node(*args):
 # ── The search answers ──────────────────────────────────────────────────────
 
 
-def test_a_search_answers_with_a_cleaned_description(test_app):
-    service = SearchService(engine=_Engine(DATASET_HIT))
+@pytest.fixture
+def hostile(test_client, in_memory, make_user, make_dataset):
+    """A published dataset whose every stored field is hostile, its
+    description the HTML uvlhub 2.12's editor stored."""
+    from splent_framework.db import db
 
-    # A search is answered in a request, whose host its addresses are at.
-    with test_app.test_request_context("/"):
-        (result,), _ = service.search(SearchRequest(query="models"))
+    with test_client.application.app_context():
+        dataset = make_dataset(
+            make_user(),
+            title=TITLE,
+            description=DESCRIPTION,
+            tags=f"{TAG}, models",
+            authors=[AUTHOR],
+        )
+        dataset.ds_meta_data.description_format = "html_legacy"
+        db.session.commit()
 
+
+@pytest.mark.parametrize("endpoint", ["/api/v1/search?q=models", "/search?q=models"])
+def test_the_search_endpoints_send_the_cleaned_description(
+    test_client, hostile, endpoint
+):
+    response = test_client.get(endpoint)
+
+    assert response.status_code == 200
+    # Both answer {results, total} (DC-1).
+    (result,) = response.get_json()["results"]
     for kept in KEPT:
         assert kept in result["description"]
     assert "desc-script" not in result["description"]
     assert_inert(result["description"])
     # The plain text fields are data, which the page escapes as it draws them.
     assert result["title"] == TITLE
-
-
-@pytest.mark.parametrize("endpoint", ["/api/v1/search?q=models", "/search?q=models"])
-def test_the_search_endpoints_send_the_cleaned_description(test_client, endpoint):
-    with patch(
-        "splent_io.splent_feature_explore.services.search_engine",
-        return_value=_Engine(DATASET_HIT),
-    ):
-        response = test_client.get(endpoint)
-
-    assert response.status_code == 200
-    # Both answer {results, total} (DC-1).
-    (result,) = response.get_json()["results"]
-    assert "<strong>bold</strong>" in result["description"]
-    assert_inert(result["description"])
+    assert result["tags"] == [TAG, "models"]
 
 
 # ── The explore page ────────────────────────────────────────────────────────
@@ -223,33 +221,37 @@ process.stdout.write(Mustache.render(template, result));
 """
 
 
-def _template(test_client, template_id):
+def _card(test_client, source):
+    """The card the page draws the results of ``source`` with, from the
+    feature that owns the source."""
     body = test_client.get("/explore").get_data(as_text=True)
     match = re.search(
-        rf'<script id="{template_id}" type="x-tmpl-mustache">(.*?)</script>',
+        rf'<script id="card-{source}" type="x-tmpl-mustache">(.*?)</script>',
         body,
         re.S,
     )
-    assert match, f"the page has no {template_id}"
+    if match is None:
+        pytest.skip(f"this product has no public source {source} with a card")
     return match.group(1)
 
 
-def _render(test_client, tmp_path, template_id, result):
+def _render(test_client, tmp_path, source, result):
     if not MUSTACHE.is_file():
         pytest.skip("frontend/node_modules is not installed (splent feature:compile)")
     harness = tmp_path / "harness.mjs"
     harness.write_text(_MUSTACHE_HARNESS)
     template = tmp_path / "template.html"
-    template.write_text(_template(test_client, template_id))
+    template.write_text(_card(test_client, source))
     data = tmp_path / "result.json"
     data.write_text(json.dumps(result))
     return _run_node(harness, MUSTACHE, template, data)
 
 
-def test_a_dataset_result_draws_every_stored_field_escaped(test_client, tmp_path):
-    # The raw hit, as an index built before descriptions were cleaned holds
-    # it: the card must not carry the description as markup either.
-    html = _render(test_client, tmp_path, "result-template", DATASET_HIT)
+def test_a_dataset_result_draws_every_stored_field_escaped(
+    test_client, in_memory, tmp_path
+):
+    # The card must not carry the description as markup either.
+    html = _render(test_client, tmp_path, "dataset", DATASET_HIT)
 
     assert_inert(html)
     text = "".join(_read(html).text)
@@ -261,9 +263,9 @@ def test_a_dataset_result_draws_every_stored_field_escaped(test_client, tmp_path
 
 
 def test_a_dataset_result_copies_its_doi_without_an_inline_handler(
-    test_client, tmp_path
+    test_client, in_memory, tmp_path
 ):
-    html = _render(test_client, tmp_path, "result-template", DATASET_HIT)
+    html = _render(test_client, tmp_path, "dataset", DATASET_HIT)
 
     assert 'data-copy-target="dataset_doi_7"' in html
     assert not any(
@@ -274,20 +276,22 @@ def test_a_dataset_result_copies_its_doi_without_an_inline_handler(
 
 
 def test_a_dataset_result_names_its_identifier_as_the_document_does(
-    test_client, tmp_path
+    test_client, in_memory, tmp_path
 ):
     local = {**DATASET_HIT, "identifier_label": "ID", "dataset_doi": None}
 
-    with_doi = _render(test_client, tmp_path, "result-template", DATASET_HIT)
-    with_id = _render(test_client, tmp_path, "result-template", local)
+    with_doi = _render(test_client, tmp_path, "dataset", DATASET_HIT)
+    with_id = _render(test_client, tmp_path, "dataset", local)
 
     assert ">DOI</span>" in with_doi and 'title="Copy DOI"' in with_doi
     assert ">ID</span>" in with_id and 'title="Copy ID"' in with_id
     assert ">DOI</span>" not in with_id and "Copy DOI" not in with_id
 
 
-def test_a_file_result_draws_its_dataset_title_escaped(test_client, tmp_path):
-    html = _render(test_client, tmp_path, "hubfile-template", HUBFILE_HIT)
+def test_a_file_result_draws_its_dataset_title_escaped(
+    test_client, in_memory, tmp_path
+):
+    html = _render(test_client, tmp_path, "hubfile", HUBFILE_HIT)
 
     assert_inert(html)
     assert TITLE in "".join(_read(html).text)
