@@ -1,7 +1,9 @@
-// The hub's header search (templates/hooks/header_search.html). Bootstrap
-// opens and closes its dropdown; this script focuses the box when it opens,
-// asks /search as the reader types, lists what it answers with, and lets the
-// arrow keys go from the box to the results and back.
+// The hub's header search (templates/hooks/header_search.html): a box in
+// view and a GET form to Explore, which Enter sends as it is. As the reader
+// types, this script asks /search and lists the first matches under the
+// box; Down goes from the box to them, Up and Down move between them and Up
+// from the first goes back to the box; Escape, or a click elsewhere, closes
+// the list. "See all the results in Explore" carries the words typed.
 
 // An element with these classes and, when given, this text. The text goes
 // in as text, so a stored title never becomes markup.
@@ -12,10 +14,8 @@ function headerSearchElement(tag, className, text) {
     return node;
 }
 
-// A feather icon for a row. feather, the shell's icons (splent.shell),
-// replaced the page's icons once, as it was parsed, so a row drawn later
-// brings its own SVG, which is feather's markup and never a stored value.
-// Without feather the row goes without an icon.
+// The icon of a row, from the icons feature's feather shim, whose SVG is
+// the server's and never a stored value. Without it the row has none.
 function headerSearchIcon(name) {
     const holder = headerSearchElement("span", "header-search-icon");
     const icon = window.feather && window.feather.icons[name];
@@ -24,8 +24,7 @@ function headerSearchIcon(name) {
 }
 
 // One row of the results, built from elements rather than from markup,
-// since its title and subtitle are stored values. The row is the link, a
-// dropdown item, so Bootstrap moves between the rows with the arrow keys.
+// since its title and subtitle are stored values.
 function headerSearchRow(item) {
     const title = item.title || item.filename || item.content || "Untitled";
     const icon = item.type === "dataset" ? "folder" : "file";
@@ -40,32 +39,19 @@ function headerSearchRow(item) {
     if (item.type === "dataset") {
         // Its identifier, as the pages call it: a DOI, or an ID of the hub's.
         const identifier = item.doi || item.pid;
-        if (identifier) {
-            subtitle = `${item.identifier_label || "DOI"}: ${identifier}`;
-        } else if (item.dataset_id) {
-            subtitle = `Dataset ID: ${item.dataset_id}`;
-        } else {
-            subtitle = "Dataset";
-        }
+        subtitle = identifier ? `${item.identifier_label || "DOI"} ${identifier}` : "Dataset";
     } else {
-        // File -> belongs to a dataset
-        if (item.dataset_title) {
-            subtitle = `Belongs to dataset: ${item.dataset_title}`;
-        } else if (item.dataset_doi) {
-            subtitle = `Belongs to dataset: ${item.dataset_doi}`;
-        } else if (item.dataset_id) {
-            subtitle = `Belongs to dataset: ${item.dataset_id}`;
-        } else {
-            subtitle = "File";
-        }
+        const owner = item.dataset_title || item.dataset_doi || item.dataset_id;
+        subtitle = owner ? `In ${owner}` : "File";
     }
 
     const text = headerSearchElement("span", "header-search-text d-flex flex-column");
     text.append(headerSearchElement("span", "fw-semibold text-truncate", title));
-    if (subtitle) text.append(headerSearchElement("span", "small text-muted text-truncate", subtitle));
+    if (subtitle) text.append(headerSearchElement("span", "small text-body-secondary text-truncate", subtitle));
 
     const row = headerSearchElement("a", "dropdown-item d-flex align-items-center gap-3 py-2");
     row.setAttribute("href", href);
+    row.setAttribute("data-search-row", "");
     row.append(headerSearchIcon(icon), text);
     return row;
 }
@@ -75,46 +61,58 @@ document.addEventListener("DOMContentLoaded", function () {
     if (!search) return;
 
     const input = search.querySelector("[data-search-input]");
-    const form = search.querySelector("[data-search-form]");
+    const menu = search.querySelector("[data-search-menu]");
     const spinner = search.querySelector("[data-search-spinner]");
     const resultsWrapper = search.querySelector("[data-search-results]");
     const resultsList = search.querySelector("[data-search-list]");
     const emptyWrapper = search.querySelector("[data-search-empty]");
+    const all = search.querySelector("[data-search-all]");
 
-    if (!input || !resultsWrapper || !resultsList || !emptyWrapper) return;
+    if (!input || !menu || !resultsWrapper || !resultsList || !emptyWrapper) return;
 
-    const rows = () => Array.from(resultsList.querySelectorAll(".dropdown-item"));
+    const explore = all ? new URL(all.href, window.location.href) : null;
+    const rows = () => Array.from(menu.querySelectorAll("[data-search-row], [data-search-all]"));
 
-    // Bootstrap says on the dropdown's element when it has opened.
-    search.addEventListener("shown.bs.dropdown", () => input.focus());
+    function open() {
+        menu.classList.add("show");
+        input.setAttribute("aria-expanded", "true");
+    }
 
-    // Bootstrap moves between the rows with the arrow keys, but never out of
-    // a text box: Down goes from the box to the first row, and Up from the
-    // first row back to the box, where Bootstrap would stay put. Bootstrap
-    // reads the keys on the document as they go down to the row, and stops
-    // them there, so Up is caught on the window, before it.
-    input.addEventListener("keydown", (event) => {
-        const first = rows()[0];
-        if (event.key === "ArrowDown" && first) {
+    function close() {
+        menu.classList.remove("show");
+        input.setAttribute("aria-expanded", "false");
+    }
+
+    // The arrow keys between the box and the rows; Escape closes.
+    search.addEventListener("keydown", (event) => {
+        const list = rows();
+        const index = list.indexOf(document.activeElement);
+        if (event.key === "Escape") {
+            close();
+            input.focus();
+            return;
+        }
+        if (!menu.classList.contains("show") || !list.length) return;
+        if (event.key === "ArrowDown") {
             event.preventDefault();
-            first.focus();
+            list[Math.min(index + 1, list.length - 1)].focus();
+        } else if (event.key === "ArrowUp" && index >= 0) {
+            event.preventDefault();
+            if (index === 0) input.focus();
+            else list[index - 1].focus();
         }
     });
-    window.addEventListener("keydown", (event) => {
-        if (event.key !== "ArrowUp" || event.target !== rows()[0]) return;
-        event.preventDefault();
-        event.stopPropagation();
-        input.focus();
-    }, true);
 
-    // Enter opens the first row, instead of sending the form nowhere.
-    if (form) {
-        form.addEventListener("submit", (event) => {
-            event.preventDefault();
-            const first = rows()[0];
-            if (first) window.location.assign(first.getAttribute("href"));
-        });
-    }
+    // A click or the focus elsewhere closes the list.
+    document.addEventListener("click", (event) => {
+        if (!search.contains(event.target)) close();
+    });
+    search.addEventListener("focusout", (event) => {
+        if (!search.contains(event.relatedTarget)) close();
+    });
+    input.addEventListener("focus", () => {
+        if (resultsList.children.length || !emptyWrapper.classList.contains("d-none")) open();
+    });
 
     const searching = (on) => {
         if (spinner) spinner.classList[on ? "remove" : "add"]("d-none");
@@ -127,45 +125,53 @@ document.addEventListener("DOMContentLoaded", function () {
     input.addEventListener("input", function () {
         const query = input.value.trim();
 
+        if (explore) {
+            explore.searchParams.set("q", query);
+            all.href = explore.toString();
+        }
         if (timeout) clearTimeout(timeout);
 
-        if (query.length >= 2) {
-            timeout = setTimeout(() => {
-                if (query === lastQuerySent) return;
+        if (query.length < 2) {
+            if (currentController) currentController.abort();
+            currentController = null;
+            searching(false);
+            lastQuerySent = "";
+            resultsList.replaceChildren();
+            resultsWrapper.classList.add("d-none");
+            emptyWrapper.classList.add("d-none");
+            close();
+            return;
+        }
 
-                if (currentController) currentController.abort();
-                const controller = new AbortController();
-                currentController = controller;
-                lastQuerySent = query;
-                searching(true);
+        timeout = setTimeout(() => {
+            if (query === lastQuerySent) return;
 
-                fetch(`/search?q=${encodeURIComponent(query)}`, {
-                    signal: controller.signal
-                })
-                .then(response => {
+            if (currentController) currentController.abort();
+            const controller = new AbortController();
+            currentController = controller;
+            lastQuerySent = query;
+            searching(true);
+
+            fetch(`/search?q=${encodeURIComponent(query)}`, { signal: controller.signal })
+                .then((response) => {
                     if (!response.ok) throw new Error("Network error");
                     return response.json();
                 })
-                .then(data => {
+                .then((data) => {
                     // /search answers {results, total} (DC-1).
                     const hits = data.results || [];
-
-                    if (hits.length > 0) {
-                        resultsWrapper.classList.remove("d-none");
-                        emptyWrapper.classList.add("d-none");
-                        resultsList.replaceChildren(...hits.map(headerSearchRow));
-                    } else {
-                        resultsList.replaceChildren();
-                        resultsWrapper.classList.add("d-none");
-                        emptyWrapper.classList.remove("d-none");
-                    }
+                    resultsList.replaceChildren(...hits.map(headerSearchRow));
+                    resultsWrapper.classList[hits.length ? "remove" : "add"]("d-none");
+                    emptyWrapper.classList[hits.length ? "add" : "remove"]("d-none");
+                    open();
                 })
-                .catch(err => {
+                .catch((err) => {
                     if (err.name === "AbortError") return;
                     console.error("Search failed", err);
                     resultsList.replaceChildren();
                     resultsWrapper.classList.add("d-none");
                     emptyWrapper.classList.remove("d-none");
+                    open();
                 })
                 .finally(() => {
                     if (currentController === controller) {
@@ -173,16 +179,6 @@ document.addEventListener("DOMContentLoaded", function () {
                         searching(false);
                     }
                 });
-            }, 300);
-        } else {
-            if (currentController) currentController.abort();
-            currentController = null;
-            searching(false);
-            lastQuerySent = "";
-            // Hidden rows would still take the focus from the box.
-            resultsList.replaceChildren();
-            resultsWrapper.classList.add("d-none");
-            emptyWrapper.classList.add("d-none");
-        }
+        }, 300);
     });
 });

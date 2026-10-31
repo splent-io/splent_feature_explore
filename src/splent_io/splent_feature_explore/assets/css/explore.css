@@ -5,13 +5,44 @@
 
 /* ── Header search ──────────────────────────────────────────────────────── */
 
-.header-search-toggle {
-    background: none;
-    border: 0;
+/* A box in view, its magnifier inside it, and the list of matches under
+   it, as wide as the box at least. */
+.header-search {
+    position: relative;
+    width: 100%;
+    max-width: 26rem;
+}
+
+.header-search-field {
+    position: relative;
+}
+
+.header-search-field .form-control {
+    padding-left: 2.5rem;
+    padding-right: 2.5rem;
+}
+
+.header-search-glyph {
+    position: absolute;
+    top: 50%;
+    left: 0.85rem;
+    transform: translateY(-50%);
+    color: var(--bs-secondary-color, #6c757d);
+    pointer-events: none;
+}
+
+.header-search-spinner {
+    position: absolute;
+    top: 50%;
+    right: 0.85rem;
+    margin-top: -0.5rem;
 }
 
 .header-search-menu {
-    width: 22rem;
+    top: calc(100% + 0.35rem);
+    left: 0;
+    width: 100%;
+    min-width: 20rem;
     max-width: calc(100vw - 2rem);
 }
 

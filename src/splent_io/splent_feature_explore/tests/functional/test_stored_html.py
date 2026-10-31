@@ -348,6 +348,7 @@ const parts = {
     "[data-search-results]": new FakeElement("div"),
     "[data-search-list]": new FakeElement("div"),
     "[data-search-empty]": new FakeElement("div"),
+    "[data-search-menu]": new FakeElement("div"),
 };
 const search = new FakeElement("div");
 search.querySelector = (selector) => parts[selector] || null;
@@ -424,8 +425,8 @@ def test_the_header_search_draws_stored_titles_as_text(tmp_path):
     assert dataset_row["attributes"]["href"] == "/doi/10.1234/stored/"
     text = dataset_row["children"][1]
     assert _text(text["children"][0]) == TITLE
-    assert "DOI: 10.1234/stored" in _text(dataset_row)
-    assert f"Belongs to dataset: {TITLE}" in _text(file_row)
+    assert "DOI 10.1234/stored" in _text(dataset_row)
+    assert f"In {TITLE}" in _text(file_row)
     tags = {node.get("tag") for row in drawn["rows"] for node in _walk(row)}
     assert not tags & {"img", "script"}
 
@@ -446,7 +447,7 @@ def test_the_header_search_names_an_identifier_of_the_hubs_own_an_id(tmp_path):
     [row] = _header_search(tmp_path, local)["rows"]
 
     assert row["attributes"]["href"] == "/records/01JBX0K3Q8ZV5N6W2D4H7T9R1C/"
-    assert "ID: 01JBX0K3Q8ZV5N6W2D4H7T9R1C" in _text(row)
+    assert "ID 01JBX0K3Q8ZV5N6W2D4H7T9R1C" in _text(row)
     assert "DOI" not in _text(row)
 
 

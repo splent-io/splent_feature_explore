@@ -1,34 +1,36 @@
-{# The hub's header search box (layout.header.menu): a Bootstrap dropdown,
-   opened from the magnifier and kept open while the reader clicks inside it.
-   header_search.js fills it from /search as the reader types, and finds its
-   parts by their data-search-* attributes. #}
-<div class="dropdown header-search" data-search>
-    <button type="button" class="nav-icon header-search-toggle" data-bs-toggle="dropdown" data-bs-auto-close="outside"
-            aria-expanded="false" aria-label="{{ _('Search') }}" title="{{ _('Search') }}">
-        {{ icon('search', size=24, class_='align-middle') }}
-    </button>
+{# The hub's header search box (layout.header.menu), always in view
+   (UXA-04): a GET form to Explore, so Enter or the button shows every
+   result there, with the search in the address. As the reader types,
+   header_search.js lists the first matches under the box, from /search,
+   and the arrow keys go from the box to them and back; Escape closes the
+   list. It finds its parts by their data-search-* attributes. On a phone
+   the box is in the header's drawer. #}
+<form class="header-search" role="search" action="{{ url_for('explore.index') }}" method="get" autocomplete="off" data-search>
+    <label class="visually-hidden" for="header-search-input">{{ _('Search datasets and files') }}</label>
+    <div class="header-search-field">
+        {{ icon('search', size=18, class_='header-search-glyph') }}
+        <input type="search" id="header-search-input" name="q" class="form-control"
+               placeholder="{{ _('Search datasets and files') }}" maxlength="200"
+               role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="header-search-menu"
+               data-search-input>
+        <span class="spinner-border spinner-border-sm text-muted header-search-spinner d-none" role="status" data-search-spinner>
+            <span class="visually-hidden">{{ _('Searching...') }}</span>
+        </span>
+    </div>
 
-    <div class="dropdown-menu header-search-menu p-3">
-
-        <form class="position-relative" role="search" autocomplete="off" data-search-form>
-            <input type="search" class="form-control pe-5" placeholder="{{ _('Search...') }}"
-                   aria-label="{{ _('Search datasets and files') }}" data-search-input>
-            <span class="spinner-border spinner-border-sm text-muted position-absolute top-50 end-0 translate-middle-y me-3 d-none"
-                  role="status" data-search-spinner>
-                <span class="visually-hidden">{{ _('Searching...') }}</span>
-            </span>
-        </form>
-
-        {# The datasets and files found, each a dropdown item, so the arrow keys move between them. #}
-        <div class="header-search-results mt-2 d-none" data-search-results>
+    <div class="dropdown-menu header-search-menu p-2" id="header-search-menu" data-search-menu>
+        {# The datasets and files found, each a link, so the arrow keys move between them. #}
+        <div class="header-search-results d-none" data-search-results>
             <div data-search-list></div>
         </div>
 
-        <div class="text-center text-muted py-4 d-none" data-search-empty>
-            {{ icon('search', size=24, class_='header-search-empty-icon mb-2') }}
-            <p class="fw-semibold mb-1">{{ _('No result found') }}</p>
-            <p class="small mb-0">{{ _('Please try again with a different query') }}</p>
+        <div class="text-center py-3 px-2 d-none" data-search-empty>
+            <p class="fw-semibold mb-1">{{ _('Nothing matches yet') }}</p>
+            <p class="small text-body-secondary mb-0">{{ _('Press Enter to search every dataset and file in Explore.') }}</p>
         </div>
 
+        <a class="dropdown-item header-search-all small fw-semibold border-top mt-1 pt-2" href="{{ url_for('explore.index') }}" data-search-all>
+            {{ _('See all the results in Explore') }}
+        </a>
     </div>
-</div>
+</form>

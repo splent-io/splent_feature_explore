@@ -246,9 +246,13 @@ def test_layout_has_the_header_search(test_app):
         script = str(header_search_script())
         stylesheet = str(explore_stylesheet())
 
-    # A Bootstrap dropdown that stays open while the reader types in it.
+    # A box in view, a GET form to Explore, labelled, its matches listed
+    # under it as a combobox (UXA-04).
     search = box[box.index("data-search>") :]
-    assert 'data-bs-toggle="dropdown" data-bs-auto-close="outside"' in search
+    assert 'action="/explore" method="get"' in box
+    assert 'name="q"' in search and 'role="combobox"' in search
+    assert 'for="header-search-input"' in search
+    assert "data-bs-toggle" not in search
     assert "data-search-input" in search
     assert "header_search.js" in script
     assert "/explore/css/explore.css" in stylesheet
