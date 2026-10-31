@@ -123,3 +123,7 @@ def admin_reindex():
     )
     flash(_("The search holds %(n)s documents again.", n=held), "success")
     return redirect(url_for("admin.dashboard"))
+
+
+# API v2's search (api_v2.py), on this blueprint.
+from splent_io.splent_feature_explore import api_v2  # noqa: E402,F401

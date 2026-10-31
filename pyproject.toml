@@ -30,7 +30,7 @@ description = "The page of a hub's search: /explore, /api/v1/search with its dec
 archetype = "light"
 
 [tool.splent.contract.provides]
-routes     = ["/api/v1/search", "/explore", "/search"]
+routes     = ["/api/v1/search", "/api/v2/search", "/explore", "/search"]
 blueprints = ["explore_bp"]
 models     = []
 commands   = ["reindex", "reset"]
