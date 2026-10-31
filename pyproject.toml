@@ -11,7 +11,7 @@ license = "LGPL-3.0-or-later"
 license-files = ["COPYING", "COPYING.LESSER"]
 
 dependencies = [
-    "splent_framework>=1.22.0",
+    "splent_framework>=1.30.0",
 ]
 
 [tool.setuptools]
@@ -45,7 +45,8 @@ reindex = { usage = "", help = "Reindexes all datasets and hubfiles into the sea
 reset = { usage = "", help = "Deletes and recreates the search index, then reindexes all documents." }
 
 [tool.splent.contract.requires]
-features = ["dataset>=0.10.0", "hubfile"]
+features = ["dataset>=0.10.0", "hubfile", "icons"]
+features_manual = ["icons"]
 features_optional = ["elasticsearch", "rating"]
 env_vars = []
 signals  = ["dataset-deleted", "dataset-published", "dataset-rated", "dataset-updated", "dataset-withdrawn"]

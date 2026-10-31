@@ -25,7 +25,7 @@
       <!-- Empty state -->
       <div id="no-results" class="text-center d-none mt-5">
           <div class="py-5">
-              <i class="explore-empty-icon text-muted opacity-50" data-feather="search"></i>
+              {{ icon('search', size=24, class_='explore-empty-icon text-muted opacity-50') }}
           </div>
           <div class="pb-5 fw-semibold">
               <h3 class="fs-5 text-muted mb-2">No results found</h3>
@@ -90,7 +90,7 @@
                   </div>
                 </div>
                 <div id="date-error" class="text-danger small mt-1 d-none">
-                  <i class="explore-icon" data-feather="alert-triangle"></i> End date must be after start date
+                  {{ icon('alert-triangle', size=24, class_='explore-icon') }} End date must be after start date
                 </div>
               </div>
 

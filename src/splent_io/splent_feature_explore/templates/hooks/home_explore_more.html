@@ -2,7 +2,6 @@
    in the dataset.home.actions slot dataset's home section opens. The icon
    and the datasets-home-explore class come from dataset, whose section and
    stylesheet draw it. #}
-{% from "dataset/_icons.html" import icon %}
 <a href="{{ url_for('explore.index') }}" class="btn btn-primary datasets-home-explore">
     {{ icon('search', size=16) }}
     <span>{{ _('Explore more datasets') }}</span>
