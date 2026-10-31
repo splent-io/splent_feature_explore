@@ -1,6 +1,7 @@
 """Functional tests for splent_feature_explore (ported from uvlhub's explore
 tests, with the search service stubbed instead of the Elasticsearch client)."""
 
+import re
 from unittest.mock import patch
 
 import pytest
@@ -11,11 +12,51 @@ from splent_io.splent_feature_explore.services import SearchService
 HIT = {"type": "dataset", "title": "Pizza models", "dataset_id": 1}
 
 
-def test_explore_page_lists_the_publication_types(test_client):
-    body = test_client.get("/explore").data.decode()
+def test_explore_page_lists_the_publication_types_the_datasets_have(
+    test_client, make_user, make_dataset
+):
+    # Only the types of the public datasets, not every type Zenodo knows
+    # (UXA-21); make_dataset's are books.
+    with test_client.application.app_context():
+        make_dataset(make_user())
 
-    assert "Conference Paper" in body
+    body = test_client.get("/explore").data.decode()
+    types = body[
+        body.index('id="filter-publication-type"') : body.index(
+            "</select>", body.index('id="filter-publication-type"')
+        )
+    ]
+
+    assert 'value="book"' in types and "Book" in types
+    assert "Taxonomic Treatment" not in types
     assert "explore.bundle.js" in body
+
+
+def test_the_page_opens_on_the_search_its_address_asks(test_client):
+    # UXA-19: a search reloaded, gone back to or shared is the same search.
+    body = test_client.get(
+        "/explore?q=pizza&tags=uvl&only_with_authors=true&sorting=newest"
+    ).data.decode()
+
+    assert re.search(r'<input id="search-query" name="q"[^>]*value="pizza"', body)
+    assert re.search(r'<input id="filter-tags" name="tags"[^>]*value="uvl"', body)
+    assert re.search(r'id="filter-only-authors"[^>]*checked', body)
+    assert '<option value="newest" selected>' in body
+    assert 'action="/explore" method="get"' in body
+
+
+def test_every_control_of_the_search_has_its_label(test_client):
+    # UXA-18: a label for each field, and the field's name as the API's.
+    body = test_client.get("/explore").data.decode()
+    start = body.index('id="explore-form"')
+    form = body[start : body.index("</form>", start)]
+    fields = re.findall(r'<(?:input|select)\b[^>]*\bid="([^"]+)"[^>]*>', form)
+
+    assert "search-query" in fields and "filter-year" in fields
+    for field in fields:
+        assert f'for="{field}"' in form, field
+    for tag in re.findall(r"<(?:input|select)\b[^>]*>", form):
+        assert ' name="' in tag, tag
 
 
 def test_the_page_offers_a_range_per_facet_with_a_label(

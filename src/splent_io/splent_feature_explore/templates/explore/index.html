@@ -11,168 +11,175 @@
 {% endblock %}
 
 {% block content %}
+{#- One GET form with the names /api/v1/search takes (UXA-19): the page
+    opens with what the address asks, the script searches as the fields
+    change and writes the search back to the address, and without the script
+    the form still searches. Every field has its label (UXA-18), the count
+    of results is said where a screen reader hears it, and the filters in
+    force are listed, each with its own remove button (UXA-20). -#}
+{% set args = args if args is defined else {} %}
+<form class="explore" id="explore-form" action="{{ url_for('explore.index') }}" method="get" role="search" novalidate>
 <div class="row g-4">
 
-    <!-- Results -->
-  <div class="col-lg-6">
-      <div id="results-container"></div>
-
-      <!-- Skeleton loader template, cloned while fetching -->
-      <template id="dataset-skeleton-template">
-          {% include "dataset/_dataset_skeleton_card.html" %}
-      </template>
-
-      <!-- Empty state -->
-      <div id="no-results" class="text-center d-none mt-5">
-          <div class="py-5">
-              {{ icon('search', size=24, class_='explore-empty-icon text-muted opacity-50') }}
-          </div>
-          <div class="pb-5 fw-semibold">
-              <h3 class="fs-5 text-muted mb-2">No results found</h3>
-              <div class="text-muted small">Please try again with a different query</div>
-          </div>
-      </div>
+  <div class="col-12">
+    <label class="form-label fw-semibold" for="search-query">{{ _('Search') }}</label>
+    <div class="input-group input-group-lg explore-search">
+      <input id="search-query" name="q" type="search" class="form-control" value="{{ args.get('q', '') }}"
+             placeholder="{{ _('Title, author, tag or file name') }}" maxlength="200" autocomplete="off">
+      <button class="btn btn-primary" type="submit">{{ icon('search', size=18, class_='me-1') }}{{ _('Search') }}</button>
+    </div>
   </div>
 
   <!-- Filters -->
-  <div class="col-md-6 col-lg-6 col-sm-12" id="filters-panel">
-      <div class="card position-sticky" style="top: 85px; z-index: 1;">
-          <div class="card-body">
-              <!-- Filter: search -->
-              <input id="search-query" type="text" class="form-control mb-3" placeholder="Search datasets..." maxlength="200" autofocus>
+  <aside class="col-lg-3" id="filters-panel" aria-labelledby="filters-title">
+    {#- On a phone the filters fold under one button, over the results. -#}
+    <button class="btn btn-outline-secondary w-100 d-lg-none mb-3" type="button"
+            data-bs-toggle="collapse" data-bs-target="#filters-body" aria-expanded="false" aria-controls="filters-body">
+      {{ icon('sliders-horizontal', size=16, class_='me-1') }}{{ _('Filters') }} <span data-filter-count></span>
+    </button>
+    <div class="collapse d-lg-block" id="filters-body">
+      <div class="card explore-filters">
+        <div class="card-body">
+          <h2 class="h6 mb-3" id="filters-title">{{ _('Filters') }}</h2>
 
-              <!-- Filter: publication type -->
-              <div class="filter-spacing">
-                  <label class="form-label">Publication type</label>
-                  <select class="form-select" id="filter-publication-type">
-                    <option value="">Any</option>
-                    <option value="annotationcollection">Annotation Collection</option>
-                    <option value="book">Book</option>
-                    <option value="section">Book Section</option>
-                    <option value="conferencepaper">Conference Paper</option>
-                    <option value="datamanagementplan">Data Management Plan</option>
-                    <option value="article">Journal Article</option>
-                    <option value="patent">Patent</option>
-                    <option value="preprint">Preprint</option>
-                    <option value="deliverable">Project Deliverable</option>
-                    <option value="milestone">Project Milestone</option>
-                    <option value="proposal">Proposal</option>
-                    <option value="report">Report</option>
-                    <option value="softwaredocumentation">Software Documentation</option>
-                    <option value="taxonomictreatment">Taxonomic Treatment</option>
-                    <option value="technicalnote">Technical Note</option>
-                    <option value="thesis">Thesis</option>
-                    <option value="workingpaper">Working Paper</option>
-                    <option value="other">Other</option>
-                </select>
-              </div>
-
-              <!-- Filter: tags -->
-              <div class="filter-spacing">
-                <label class="form-label">Tags</label>
-                <input id="filter-tags" 
-                      type="text" 
-                      class="form-control" 
-                      placeholder="Enter tags separated by commas">
-              </div>
-
-              <!-- Filter: date -->
-              <div class="filter-spacing">
-                <label class="form-label mb-0 filter-main-label">Creation date</label>
-                <div class="d-flex">
-                  <div class="flex-fill">
-                    <label class="form-text d-block filter-sublabel">From</label>
-                    <input id="filter-date-from" type="date" class="form-control" />
-                  </div>
-                  <div class="flex-fill">
-                    <label class="form-text d-block filter-sublabel">To</label>
-                    <input id="filter-date-to" type="date" class="form-control" />
-                  </div>
-                </div>
-                <div id="date-error" class="text-danger small mt-1 d-none">
-                  {{ icon('alert-triangle', size=24, class_='explore-icon') }} End date must be after start date
-                </div>
-              </div>
-
-              {#- The ranges the features that know the files offer (facets.py):
-                  the number of features (factlabel) and of models (uvl) in
-                  uvlhub. scripts.js sends each input as its data-facet-param. -#}
-              {% for facet in facets %}
-              <!-- Filter: {{ facet.label }} -->
-              <div class="filter-spacing">
-                <label class="form-label mb-0 filter-main-label">{{ facet.label }}</label>
-                <div class="d-flex">
-                  <div class="flex-fill">
-                    <label class="form-text d-block filter-sublabel">Min</label>
-                    <input id="filter-{{ facet.key }}-min" data-facet-param="{{ facet.key }}_min" type="number" class="form-control" placeholder="0" min="0" />
-                  </div>
-                  <div class="flex-fill">
-                    <label class="form-text d-block filter-sublabel">Max</label>
-                    <input id="filter-{{ facet.key }}-max" data-facet-param="{{ facet.key }}_max" type="number" class="form-control" placeholder="∞" min="0" />
-                  </div>
-                </div>
-              </div>
+          <div class="filter-spacing">
+            <label class="form-label" for="filter-publication-type">{{ _('Publication type') }}</label>
+            <select class="form-select" id="filter-publication-type" name="publication_type">
+              <option value="">{{ _('Any') }}</option>
+              {#- The types the public datasets have, not every type Zenodo knows. -#}
+              {% for value, label in publication_types %}
+              <option value="{{ value }}"{% if args.get('publication_type') == value %} selected{% endif %}>{{ label }}</option>
               {% endfor %}
-
-
-              <!-- Filter: year -->
-              <div class="filter-spacing">
-                <label class="form-label">Year</label>
-                <select class="form-select" id="filter-year">
-                  <option value="">Any year</option>
-                  {#- The years a public dataset was created in. #}
-                  {% for year in years %}
-                  <option value="{{ year }}">{{ year }}</option>
-                  {% endfor %}
-                </select>
-              </div>
-
-              <!-- Filter: only with authors -->
-              <div class="filter-spacing">
-                <div class="form-check">
-                  <input class="form-check-input" type="checkbox" id="filter-only-authors" />
-                  <label class="form-check-label" for="filter-only-authors">
-                    Only datasets with authors
-                  </label>
-                </div>
-              </div>
-
-              <!-- Filter: sort order -->
-              <div class="filter-spacing">
-                  <label class="form-label">Sort by</label>
-                  <select class="form-select" id="filter-sorting">
-                      {#- explore's orders and those the features add (facets.py):
-                          the best match first, which without words is the newest. #}
-                      {% for sort in sorts %}
-                      <option value="{{ sort.key }}">{{ sort.label }}</option>
-                      {% endfor %}
-                  </select>
-              </div>
-
-              <!-- Clear button -->
-              <button class="btn btn-outline-primary w-100" id="clear-filters">Clear filters</button>
+            </select>
           </div>
-      </div>
-  </div>
 
+          <div class="filter-spacing">
+            <label class="form-label" for="filter-tags">{{ _('Tags') }}</label>
+            <input id="filter-tags" name="tags" type="text" class="form-control" value="{{ args.get('tags', '') }}" aria-describedby="filter-tags-help">
+            <div class="form-text" id="filter-tags-help">{{ _('Separate them with commas.') }}</div>
+          </div>
+
+          <fieldset class="filter-spacing">
+            <legend class="form-label fs-6 mb-1">{{ _('Created') }}</legend>
+            {#- Side by side where the panel is wide, one over the other in the
+                narrow column of a wide screen. -#}
+            <div class="row g-2">
+              <div class="col-12 col-sm-6 col-lg-12">
+                <label class="form-text d-block filter-sublabel" for="filter-date-from">{{ _('From') }}</label>
+                <input id="filter-date-from" name="date_from" type="date" class="form-control" value="{{ args.get('date_from', '') }}">
+              </div>
+              <div class="col-12 col-sm-6 col-lg-12">
+                <label class="form-text d-block filter-sublabel" for="filter-date-to">{{ _('To') }}</label>
+                <input id="filter-date-to" name="date_to" type="date" class="form-control" value="{{ args.get('date_to', '') }}" aria-describedby="date-error">
+              </div>
+            </div>
+            <div id="date-error" class="text-danger small mt-1 d-none">
+              {{ icon('triangle-alert', size=14, class_='me-1') }}{{ _('The end date has to be after the start date.') }}
+            </div>
+          </fieldset>
+
+          {#- The ranges the features that know the files offer (facets.py):
+              the number of features (factlabel) and of models (uvl) in
+              uvlhub. Each input is named as its parameter of the API. -#}
+          {% for facet in facets %}
+          <fieldset class="filter-spacing">
+            <legend class="form-label fs-6 mb-1">{{ facet.label }}</legend>
+            <div class="d-flex gap-2">
+              <div class="flex-fill">
+                <label class="form-text d-block filter-sublabel" for="filter-{{ facet.key }}-min">{{ _('At least') }}</label>
+                <input id="filter-{{ facet.key }}-min" name="{{ facet.key }}_min" data-facet-param="{{ facet.key }}_min" type="number" class="form-control" min="0" inputmode="numeric" value="{{ args.get(facet.key ~ '_min', '') }}">
+              </div>
+              <div class="flex-fill">
+                <label class="form-text d-block filter-sublabel" for="filter-{{ facet.key }}-max">{{ _('At most') }}</label>
+                <input id="filter-{{ facet.key }}-max" name="{{ facet.key }}_max" data-facet-param="{{ facet.key }}_max" type="number" class="form-control" min="0" inputmode="numeric" value="{{ args.get(facet.key ~ '_max', '') }}">
+              </div>
+            </div>
+          </fieldset>
+          {% endfor %}
+
+          <div class="filter-spacing">
+            <label class="form-label" for="filter-year">{{ _('Year') }}</label>
+            <select class="form-select" id="filter-year" name="year">
+              <option value="">{{ _('Any year') }}</option>
+              {#- The years a public dataset was created in. #}
+              {% for year in years %}
+              <option value="{{ year }}"{% if args.get('year') == year | string %} selected{% endif %}>{{ year }}</option>
+              {% endfor %}
+            </select>
+          </div>
+
+          <div class="filter-spacing">
+            <div class="form-check">
+              <input class="form-check-input" type="checkbox" id="filter-only-authors" name="only_with_authors" value="true"{% if args.get('only_with_authors') == 'true' %} checked{% endif %}>
+              <label class="form-check-label" for="filter-only-authors">{{ _('Only datasets that name their authors') }}</label>
+            </div>
+          </div>
+
+          <noscript><button type="submit" class="btn btn-primary w-100 mb-2">{{ _('Apply the filters') }}</button></noscript>
+          <a class="btn btn-outline-secondary w-100" id="clear-filters" href="{{ url_for('explore.index') }}">{{ _('Clear filters') }}</a>
+        </div>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Results -->
+  <section class="col-lg-9" aria-labelledby="results-count">
+    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
+      {#- "12 results", said to a screen reader as it changes. -#}
+      <h2 class="h6 mb-0" id="results-count" role="status" aria-live="polite">{{ _('Searching...') }}</h2>
+      <div class="d-flex align-items-center gap-2">
+        <label class="form-label mb-0 small text-nowrap" for="filter-sorting">{{ _('Sort by') }}</label>
+        <select class="form-select form-select-sm explore-sort" id="filter-sorting" name="sorting">
+          {#- explore's orders and those the features add (facets.py):
+              the best match first, which without words is the newest. #}
+          {% for sort in sorts %}
+          <option value="{{ sort.key }}"{% if args.get('sorting') == sort.key %} selected{% endif %}>{{ sort.label }}</option>
+          {% endfor %}
+        </select>
+      </div>
+    </div>
+
+    {#- The filters in force, each with its remove button (scripts.js). -#}
+    <div class="explore-applied d-flex flex-wrap align-items-center gap-2 mb-3 d-none" id="applied-filters" aria-label="{{ _('Filters in force') }}"></div>
+
+    <div id="results-container"></div>
+
+    <!-- Skeleton loader template, cloned while fetching -->
+    <template id="dataset-skeleton-template">
+        {% include "dataset/_dataset_skeleton_card.html" %}
+    </template>
+
+    <div class="text-center my-4">
+      <button type="button" class="btn btn-outline-primary d-none" id="load-more">{{ _('Show more results') }}</button>
+    </div>
+
+    <!-- Empty state -->
+    <div id="no-results" class="explore-empty text-center d-none py-5">
+      {{ icon('search-x', size=40, class_='text-body-secondary mb-3') }}
+      <p class="fs-5 fw-semibold mb-1" id="no-results-title">{{ _('No results') }}</p>
+      <p class="text-body-secondary mb-3" id="no-results-hint">{{ _('Try other words, or fewer filters.') }}</p>
+      <a class="btn btn-outline-primary" href="{{ url_for('explore.index') }}" id="no-results-clear">{{ _('See every dataset') }}</a>
+    </div>
+  </section>
 
 </div>
+</form>
 
 <!-- Mustache templates. [[& icons.name]] draws a feather icon unescaped:
      scripts.js passes feather's own SVG under icons, never a stored value. -->
 <script id="result-template" type="x-tmpl-mustache">
 <div class="row">
-  <div class="col-12 mb-5">
+  <div class="col-12 mb-4">
     <div class="card">
       <div class="card-body">
 
         <!-- Title + badge -->
         <div class="d-flex align-items-center justify-content-between">
-          <h2 class="mb-0">
+          <h3 class="h5 mb-0">
             <a href="[[url]]">
               [[title]]
             </a>
-          </h2>
+          </h3>
           <span class="badge bg-secondary">[[publication_type_label]]</span>
         </div>
 
@@ -198,14 +205,14 @@
         [[^authors_is_anonymous]]
         <div class="row mb-3">
           <div class="col-12">
-            <ul class="list-unstyled mb-0" style="font-size: 0.85rem;">
+            <ul class="list-unstyled mb-0 explore-authors">
               [[#authors]]
-              <li class="d-flex align-items-center mb-1" style="line-height: 1.2;">
+              <li class="d-flex align-items-center mb-1">
                 [[& icons.author]] &nbsp;
 
                 <span class="me-2">[[name]]</span>
                 [[#affiliation]]
-                <span class="badge bg-light text-muted me-2" style="font-size: 0.75rem;">
+                <span class="badge bg-light text-muted me-2">
                   [[affiliation]]
                 </span>
                 [[/affiliation]]
@@ -301,17 +308,17 @@
 
 <script id="hubfile-template" type="x-tmpl-mustache">
 <div class="row">
-  <div class="col-12 mb-5">
+  <div class="col-12 mb-4">
     <div class="card">
       <div class="card-body">
 
         <!-- Nombre del archivo + badge -->
         <div class="d-flex align-items-center justify-content-between">
-          <h2 class="mb-0" style="word-break: break-all;">
+          <h3 class="h5 mb-0 text-break">
             <a href="[[url]]">
               [[filename]]
             </a>
-          </h2>
+          </h3>
           <span class="badge bg-primary">[[type_label]]</span>
         </div>
 
@@ -325,7 +332,7 @@
         </p>
 
         <!-- Size + Checksum -->
-        <div class="d-flex flex-wrap align-items-center mb-3" style="gap: 1rem;">
+        <div class="d-flex flex-wrap align-items-center gap-3 mb-3">
           <span class="badge bg-light text-muted">
             Size: [[size_in_human_format]]
           </span>
@@ -356,6 +363,19 @@
 {% endblock %}
 
 {% block scripts %}
+{#- What the page's script says (assets/js/scripts.js), in the page's
+    language, with %(n)s, %(q)s and %(filter)s where it puts them in. -#}
+<script type="application/json" id="explore-config">{{ {
+    "one": _("1 result"),
+    "many": _("%(n)s results", n="%(n)s"),
+    "none": _("No results"),
+    "noneFor": _("No results for %(q)s", q="%(q)s"),
+    "noneHint": _("Try other words, or a shorter search."),
+    "noneFilteredOne": _("A filter narrows the search. Remove it, or try other words."),
+    "noneFiltered": _("%(n)s filters narrow the search. Remove some, or try other words.", n="%(n)s"),
+    "remove": _("Remove the filter %(filter)s", filter="%(filter)s"),
+    "removeAll": _("Remove all filters"),
+} | tojson }}</script>
 <script src="{{ url_for('explore.assets', subfolder='dist', filename='explore.bundle.js') }}" nonce="{{ csp_nonce() }}"></script>
 {% endblock %}
 

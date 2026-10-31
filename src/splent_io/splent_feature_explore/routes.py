@@ -1,6 +1,6 @@
 from flask import jsonify, render_template, request
 
-from splent_io.splent_feature_dataset.models import PublicationType
+from splent_io.splent_feature_dataset.models import PUBLICATION_TYPE_LABELS
 from splent_io.splent_feature_explore import explore_bp, facets
 from splent_io.splent_feature_explore.schema import (
     MAX_QUERY,
@@ -29,19 +29,42 @@ def _published_years() -> list[int]:
     return [int(value) for (value,) in rows if value]
 
 
+def _published_types() -> list[tuple[str, str]]:
+    """The publication types the public datasets have, as (value, label) by
+    their label: the choices of the page's Publication type, which named
+    every type Zenodo knows whatever the hub held (UXA-21)."""
+    from splent_framework.db import db
+    from splent_io.splent_feature_dataset.access import DatasetAccessPolicy
+    from splent_io.splent_feature_dataset.models import DataSet, DSMetaData
+
+    rows = (
+        db.session.query(DSMetaData.publication_type)
+        .join(DataSet, DataSet.ds_meta_data_id == DSMetaData.id)
+        .filter(DatasetAccessPolicy.public_clause())
+        .distinct()
+    )
+    types = {value for (value,) in rows if value is not None}
+    return sorted(
+        (
+            (kind.value, PUBLICATION_TYPE_LABELS.get(kind, kind.name.title()))
+            for kind in types
+        ),
+        key=lambda choice: choice[1],
+    )
+
+
 @explore_bp.route("/explore", methods=["GET"])
 def index():
+    """The explore page, open on the search its address asks for (?q=,
+    and each filter by its name in /api/v1/search), so a search can be
+    reloaded, gone back to and shared (UXA-19)."""
     from splent_io.splent_feature_explore.services import SearchService
 
-    # value -> used by the filter (Enum.value, e.g. "conferencepaper")
-    # label -> shown in the select (pretty, e.g. "Conference Paper")
-    publication_type_choices = [
-        (pt.value, pt.name.replace("_", " ").title()) for pt in PublicationType
-    ]
     service = SearchService()
     return render_template(
         "explore/index.html",
-        publication_type_choices=publication_type_choices,
+        args=request.args,
+        publication_types=_published_types(),
         # The ranges and the orders the features that know the files offer
         # (facets.py), those the search can give: without an index, explore's
         # own orders and no range.
