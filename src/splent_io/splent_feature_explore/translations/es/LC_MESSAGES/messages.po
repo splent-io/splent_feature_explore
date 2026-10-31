@@ -3,9 +3,9 @@
 #
 msgid ""
 msgstr ""
-"Project-Id-Version: splent_feature_explore\n"
+"Project-Id-Version:  splent_feature_explore\n"
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2026-10-21 09:27+0000\n"
+"POT-Creation-Date: 2026-10-31 11:22+0000\n"
 "PO-Revision-Date: 2026-10-21 09:30+0000\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language: es\n"
@@ -16,50 +16,177 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Generated-By: Babel 2.18.0\n"
 
-#: src/splent_io/splent_feature_explore/templates/hooks/home_explore_more.html:8
-msgid "Explore more datasets"
-msgstr "Explorar más datasets"
-
-#: src/splent_io/splent_feature_explore/__init__.py:26
+#: src/splent_io/splent_feature_explore/__init__.py:23
 msgid "Explore"
 msgstr "Explorar"
 
-#: src/splent_io/splent_feature_explore/templates/hooks/header_search.html:7
-msgid "Search"
-msgstr "Buscar"
+#: src/splent_io/splent_feature_explore/routes.py:124
+#, python-format
+msgid "The search holds %(n)s documents again."
+msgstr "La búsqueda vuelve a tener %(n)s documentos."
 
-#: src/splent_io/splent_feature_explore/templates/hooks/header_search.html:14
-msgid "Search..."
-msgstr "Buscar..."
-
-#: src/splent_io/splent_feature_explore/templates/hooks/header_search.html:15
-msgid "Search datasets and files"
-msgstr "Buscar datasets y ficheros"
-
-#: src/splent_io/splent_feature_explore/templates/hooks/header_search.html:18
-msgid "Searching..."
-msgstr "Buscando..."
-
-#: src/splent_io/splent_feature_explore/templates/hooks/header_search.html:29
-msgid "No result found"
-msgstr "No se ha encontrado nada"
-
-#: src/splent_io/splent_feature_explore/templates/hooks/header_search.html:30
-msgid "Please try again with a different query"
-msgstr "Prueba con otra búsqueda"
-
-#: src/splent_io/splent_feature_explore/facets.py
+#: src/splent_io/splent_feature_explore/services.py:136
 msgid "Best match"
 msgstr "Más relevantes"
 
-#: src/splent_io/splent_feature_explore/facets.py
-msgid "Newest first"
-msgstr "Más recientes primero"
+#: src/splent_io/splent_feature_explore/templates/explore/_facets.html:54
+msgid "At least"
+msgstr "Al menos"
 
-#: src/splent_io/splent_feature_explore/facets.py
-msgid "Oldest first"
-msgstr "Más antiguos primero"
+#: src/splent_io/splent_feature_explore/templates/explore/_facets.html:54
+msgid "At most"
+msgstr "Como mucho"
 
-#: src/splent_io/splent_feature_explore/search_source.py
-msgid "Datasets"
-msgstr "Datasets"
+#: src/splent_io/splent_feature_explore/templates/explore/index.html:26
+#: src/splent_io/splent_feature_explore/templates/explore/index.html:30
+msgid "Search"
+msgstr "Buscar"
+
+#: src/splent_io/splent_feature_explore/templates/explore/index.html:29
+msgid "Title, author, tag or file name"
+msgstr "Título, autor, etiqueta o nombre de fichero"
+
+#: src/splent_io/splent_feature_explore/templates/explore/index.html:39
+#: src/splent_io/splent_feature_explore/templates/explore/index.html:44
+msgid "Filters"
+msgstr "Filtros"
+
+#: src/splent_io/splent_feature_explore/templates/explore/index.html:54
+msgid "More filters"
+msgstr "Más filtros"
+
+#: src/splent_io/splent_feature_explore/templates/explore/index.html:63
+msgid "Apply the filters"
+msgstr "Aplicar los filtros"
+
+#: src/splent_io/splent_feature_explore/templates/explore/index.html:64
+msgid "Clear filters"
+msgstr "Quitar los filtros"
+
+#: src/splent_io/splent_feature_explore/templates/explore/index.html:74
+#: src/splent_io/splent_feature_explore/templates/hooks/header_search.html:17
+msgid "Searching..."
+msgstr "Buscando..."
+
+#: src/splent_io/splent_feature_explore/templates/explore/index.html:76
+msgid "Sort by"
+msgstr "Ordenar por"
+
+#: src/splent_io/splent_feature_explore/templates/explore/index.html:90
+msgid "Look in"
+msgstr "Buscar en"
+
+#: src/splent_io/splent_feature_explore/templates/explore/index.html:92
+msgid "Everything"
+msgstr "Todo"
+
+#: src/splent_io/splent_feature_explore/templates/explore/index.html:101
+msgid "Filters in force"
+msgstr "Filtros aplicados"
+
+#: src/splent_io/splent_feature_explore/templates/explore/index.html:111
+msgid "Show more results"
+msgstr "Mostrar más resultados"
+
+#: src/splent_io/splent_feature_explore/templates/explore/index.html:117
+#: src/splent_io/splent_feature_explore/templates/explore/index.html:145
+msgid "No results"
+msgstr "Sin resultados"
+
+#: src/splent_io/splent_feature_explore/templates/explore/index.html:118
+msgid "Try other words, or fewer filters."
+msgstr "Prueba con otras palabras o con menos filtros."
+
+#: src/splent_io/splent_feature_explore/templates/explore/index.html:119
+msgid "See every dataset"
+msgstr "Ver todos los datasets"
+
+#: src/splent_io/splent_feature_explore/templates/explore/index.html:143
+msgid "1 result"
+msgstr "1 resultado"
+
+#: src/splent_io/splent_feature_explore/templates/explore/index.html:144
+#, python-format
+msgid "%(n)s results"
+msgstr "%(n)s resultados"
+
+#: src/splent_io/splent_feature_explore/templates/explore/index.html:146
+#, fuzzy, python-format
+msgid "No results for %(q)s"
+msgstr "Sin resultados para %(q)s"
+
+#: src/splent_io/splent_feature_explore/templates/explore/index.html:147
+msgid "Try other words, or a shorter search."
+msgstr "Prueba con otras palabras o con una búsqueda más corta."
+
+#: src/splent_io/splent_feature_explore/templates/explore/index.html:148
+msgid "A filter narrows the search. Remove it, or try other words."
+msgstr "Un filtro acota la búsqueda. Quítalo o prueba con otras palabras."
+
+#: src/splent_io/splent_feature_explore/templates/explore/index.html:149
+#, python-format
+msgid "%(n)s filters narrow the search. Remove some, or try other words."
+msgstr "%(n)s filtros acotan la búsqueda. Quita alguno o prueba con otras palabras."
+
+#: src/splent_io/splent_feature_explore/templates/explore/index.html:150
+#, python-format
+msgid "Remove the filter %(filter)s"
+msgstr "Quitar el filtro %(filter)s"
+
+#: src/splent_io/splent_feature_explore/templates/explore/index.html:151
+msgid "Remove all filters"
+msgstr "Quitar todos los filtros"
+
+#: src/splent_io/splent_feature_explore/templates/hooks/admin_index_card.html:7
+msgid "Search index"
+msgstr "Índice de búsqueda"
+
+#: src/splent_io/splent_feature_explore/templates/hooks/admin_index_card.html:9
+msgid "The search does not answer."
+msgstr "La búsqueda no responde."
+
+#: src/splent_io/splent_feature_explore/templates/hooks/admin_index_card.html:17
+msgid "Answered by the search engine."
+msgstr "Responde el motor de búsqueda."
+
+#: src/splent_io/splent_feature_explore/templates/hooks/admin_index_card.html:17
+msgid "There is no search engine, so the search reads the hub itself."
+msgstr "No hay motor de búsqueda, así que la búsqueda lee el propio hub."
+
+#: src/splent_io/splent_feature_explore/templates/hooks/admin_index_card.html:22
+msgid "Reindex"
+msgstr "Reindexar"
+
+#: src/splent_io/splent_feature_explore/templates/hooks/header_search.html:9
+#: src/splent_io/splent_feature_explore/templates/hooks/header_search.html:13
+msgid "Search datasets and files"
+msgstr "Buscar datasets y ficheros"
+
+#: src/splent_io/splent_feature_explore/templates/hooks/header_search.html:28
+msgid "Nothing matches yet"
+msgstr "Todavía no hay coincidencias"
+
+#: src/splent_io/splent_feature_explore/templates/hooks/header_search.html:29
+msgid "Press Enter to search every dataset and file in Explore."
+msgstr "Pulsa Intro para buscar en todos los datasets y ficheros en Explorar."
+
+#: src/splent_io/splent_feature_explore/templates/hooks/header_search.html:33
+msgid "See all the results in Explore"
+msgstr "Ver todos los resultados en Explorar"
+
+#: src/splent_io/splent_feature_explore/templates/hooks/home_explore_more.html:7
+msgid "Explore more datasets"
+msgstr "Explorar más datasets"
+
+#~ msgid "Search..."
+#~ msgstr "Buscar..."
+
+#~ msgid "Please try again with a different query"
+#~ msgstr "Prueba con otra búsqueda"
+
+#~ msgid "Newest first"
+#~ msgstr "Más recientes primero"
+
+#~ msgid "Oldest first"
+#~ msgstr "Más antiguos primero"
+
