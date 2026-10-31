@@ -17,10 +17,8 @@ def test_mustache_is_a_dependency_of_frontend():
     assert FRONTEND["dependencies"] == {"mustache": "4.2.0"}
     assert FRONTEND["splent"]["entries"] == {"explore": "./js/scripts.js"}
     assert not (PACKAGE / "assets" / "js" / "webpack.config.js").exists()
-    vendored = {
-        p.name for p in (PACKAGE / "assets" / "vendor").rglob("*") if p.is_file()
-    }
-    assert vendored == {"orcid-id.svg"}
+    # The ORCID iD is a brand icon (icon(set="brands")): nothing is vendored.
+    assert not (PACKAGE / "assets" / "vendor").exists()
 
 
 def test_bootstrap_and_the_icons_are_the_shells():

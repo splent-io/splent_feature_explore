@@ -91,3 +91,8 @@
 .explore-doi {
     min-width: 0;
 }
+
+/* ORCID's iD in its own green, as ORCID's brand guidelines ask. */
+.orcid-icon {
+    color: #a6ce39;
+}

@@ -230,9 +230,9 @@ def test_the_header_search_box_goes_with_its_parameter(test_app, monkeypatch):
 def test_explore_draws_its_assets_from_the_feature(test_client):
     body = test_client.get("/explore").data.decode()
 
-    assert "/explore/vendor/orcid/orcid-id.svg" in body
+    assert 'class="splent-icon orcid-icon me-1 splent-icon-orcid"' in body
+    assert "/explore/vendor/orcid" not in body
     assert "media/logos/orcid.svg" not in body
-    assert test_client.get("/explore/vendor/orcid/orcid-id.svg").status_code == 200
     assert test_client.get("/explore/css/explore.css").status_code == 200
 
 

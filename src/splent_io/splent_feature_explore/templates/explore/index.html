@@ -216,8 +216,7 @@
                    data-bs-toggle="tooltip"
                    data-bs-placement="top"
                    title="ORCID: [[orcid]]">
-                  <img src="{{ url_for('explore.assets', subfolder='vendor', filename='orcid/orcid-id.svg') }}"
-                       alt="ORCID" class="me-1" width="14" height="14" />
+                  {{ icon('orcid', set='brands', size=14, class_='orcid-icon me-1', label='ORCID') }}
                 </a>
                 [[/orcid]]
               </li>
