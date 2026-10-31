@@ -1,4 +1,6 @@
-from flask import jsonify, render_template, request
+from flask import jsonify, render_template, request, url_for
+
+from splent_framework.decorators.decorators import role_required
 
 from splent_io.splent_feature_dataset.models import PUBLICATION_TYPE_LABELS
 from splent_io.splent_feature_explore import explore_bp, facets
@@ -143,3 +145,28 @@ def api_search():
         return jsonify(SearchService().answer(parse_search(request.args)))
     except InvalidSearch as invalid:
         return jsonify(invalid.to_dict()), 400
+
+
+@explore_bp.route("/explore/admin/reindex", methods=["POST"])
+@role_required("admin")
+def admin_reindex():
+    """Reindex every public dataset and file, from the panel's card
+    (hooks.search_index_card): what `feature:explore reindex` does."""
+    from flask import abort, flash, redirect
+    from flask_babel import gettext as _
+
+    from splent_io.splent_feature_explore.services import SearchService
+
+    service = SearchService()
+    if service.engine is None:
+        abort(404)
+    datasets, hubfiles = service.reindex_all()
+    flash(
+        _(
+            "The search index holds %(datasets)s datasets and %(files)s files again.",
+            datasets=datasets,
+            files=hubfiles,
+        ),
+        "success",
+    )
+    return redirect(url_for("admin.dashboard"))

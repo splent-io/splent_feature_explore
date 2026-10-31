@@ -532,6 +532,26 @@ class SearchService:
             "next": nxt,
         }
 
+    def index_counts(self) -> dict:
+        """How many documents of each type the index holds: {"dataset": n,
+        "hubfile": m}, from the counts of a search for everything."""
+        from splent_io.splent_feature_explore.schema import parse_search
+
+        return dict(self.answer(parse_search({"size": "1"}))["facets"]["type"])
+
+    @staticmethod
+    def public_dataset_count() -> int:
+        """How many datasets anyone may read, which the index should hold."""
+        from splent_framework.db import db
+        from splent_io.splent_feature_dataset.access import DatasetAccessPolicy
+        from splent_io.splent_feature_dataset.models import DataSet
+
+        return (
+            db.session.query(DataSet.id)
+            .filter(DatasetAccessPolicy.public_clause())
+            .count()
+        )
+
     def ranges(self) -> list:
         """The facets the explore page narrows by: none without an index,
         whose documents are where their values are."""

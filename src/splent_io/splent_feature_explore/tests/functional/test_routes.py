@@ -335,3 +335,65 @@ def test_the_explore_link_speaks_spanish(spanish, make_user, make_dataset):
 
     assert EXPLORE_MORE in body
     assert "Explorar más datasets" in body
+
+
+# ── The search index on the admin panel (UXA-25) ─────────────────────────────
+
+
+def test_the_panel_card_compares_the_index_with_the_hub(
+    test_client, make_user, make_dataset, with_index, monkeypatch
+):
+    # The index holds one dataset, the hub has one public: in step.
+    from flask_login import login_user
+
+    from splent_io.splent_feature_explore.hooks import search_index_card
+    from splent_io.splent_feature_explore.services import SearchService
+
+    monkeypatch.setattr(
+        SearchService, "index_counts", lambda self: {"dataset": 1, "hubfile": 3}
+    )
+    with test_client.application.test_request_context("/admin"):
+        admin = make_user("root@example.com")
+        admin.role = "admin"
+        make_dataset(admin)
+        login_user(admin)
+        card = str(search_index_card())
+
+    assert "It holds the 1 public datasets, and 3 files." in card
+    assert 'action="/explore/admin/reindex"' in card
+
+
+def test_the_panel_card_says_when_the_index_lags(
+    test_client, make_user, make_dataset, with_index, monkeypatch
+):
+    from flask_login import login_user
+
+    from splent_io.splent_feature_explore.hooks import search_index_card
+    from splent_io.splent_feature_explore.services import SearchService
+
+    monkeypatch.setattr(
+        SearchService, "index_counts", lambda self: {"dataset": 0, "hubfile": 0}
+    )
+    with test_client.application.test_request_context("/admin"):
+        admin = make_user("root@example.com")
+        admin.role = "admin"
+        make_dataset(admin)
+        login_user(admin)
+        card = str(search_index_card())
+
+    assert "It holds 0 datasets, and the hub has 1 public." in card
+
+
+def test_only_an_administrator_sees_the_card_or_reindexes(
+    test_client, make_user, login, with_index
+):
+    from flask_login import login_user
+
+    from splent_io.splent_feature_explore.hooks import search_index_card
+
+    with test_client.application.test_request_context("/admin"):
+        login_user(make_user())
+        assert str(search_index_card()) == ""
+    login()
+
+    assert test_client.post("/explore/admin/reindex").status_code == 403

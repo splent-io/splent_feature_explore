@@ -5,7 +5,9 @@
 - layout.header.menu: the header search box,
 - layout.scripts: its script, which asks /search as the reader types,
 - dataset.home.actions: the "Explore more datasets" link under the top
-  datasets of the home page, a slot dataset opens for the features above it.
+  datasets of the home page, a slot dataset opens for the features above it,
+- admin.dashboard.cards: how many public datasets the search index holds,
+  for an administrator, with a button that reindexes them (UXA-25).
 
 The box and its script go with EXPLORE_HEADER_SEARCH = false, for a product
 whose header has the catalog's search, which finds the datasets too (DC-1).
@@ -51,3 +53,29 @@ register_template_hook("layout.head.css", explore_stylesheet)
 register_template_hook("layout.header.menu", header_search)
 register_template_hook("layout.scripts", header_search_script)
 register_template_hook("dataset.home.actions", explore_more_datasets)
+
+
+def search_index_card():
+    """The index against the database, for an administrator: the public
+    datasets it holds and those the hub has, and a button that reindexes
+    them when they differ. Nothing without an index."""
+    from flask_login import current_user
+
+    from splent_io.splent_feature_explore.services import SearchService
+
+    if getattr(current_user, "role", None) != "admin":
+        return ""
+    service = SearchService()
+    if service.engine is None:
+        return ""
+    try:
+        indexed = service.index_counts()
+    except Exception:  # noqa: BLE001 - a node down must not break the panel
+        indexed = None
+    public = service.public_dataset_count()
+    return render_template(
+        "hooks/admin_index_card.html", indexed=indexed, public=public
+    )
+
+
+register_template_hook("admin.dashboard.cards", search_index_card)
