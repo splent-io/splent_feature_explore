@@ -64,6 +64,9 @@
           <a class="btn btn-outline-secondary w-100" id="clear-filters" href="{{ url_for('explore.index') }}">{{ _('Clear filters') }}</a>
         </div>
       </div>
+      {#- What other features offer beside the filters: every dataset in
+          one ZIP (dataset), say. -#}
+      {{ render_template_hooks("explore.aside") }}
     </div>
   </aside>
 
