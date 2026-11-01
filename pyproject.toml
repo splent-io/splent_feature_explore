@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "splent_feature_explore"
-version = "0.9.0"
+version = "0.10.0"
 readme = "README.md"
 requires-python = ">=3.13"
 license = "LGPL-3.0-or-later"
@@ -30,11 +30,11 @@ description = "The page of a hub's search: /explore, /api/v1/search with its dec
 archetype = "light"
 
 [tool.splent.contract.provides]
-routes     = ["/api/v1/search", "/api/v2/search", "/explore", "/search"]
+routes     = ["/api/v1/search", "/explore", "/explore/admin/reindex", "/search"]
 blueprints = ["explore_bp"]
 models     = []
 commands   = ["reindex", "reset"]
-hooks      = ["dataset.home.actions", "layout.head.css", "layout.header.menu", "layout.scripts"]
+hooks      = ["admin.dashboard.cards", "dataset.home.actions", "layout.head.css", "layout.header.menu", "layout.scripts"]
 services   = ["ExploreService", "UvlhubSearchService"]
 signals    = []
 translations = ["es"]
@@ -45,17 +45,17 @@ reindex = { usage = "", help = "Builds again what the search holds of every publ
 reset = { usage = "", help = "The same as reindex: every source's index is dropped and built again." }
 
 [tool.splent.contract.requires]
-features = ["search>=0.5.0", "icons"]
+features = ["icons", "search>=0.5.0"]
 features_manual = ["icons"]
-features_optional = []
-env_vars = []
+features_optional = ["admin", "apikeys", "dataset"]
+env_vars = ["EXPLORE_HEADER_SEARCH"]
 signals  = []
 
 [tool.splent.contract.extensible]
 services  = ["ExploreService", "UvlhubSearchService"]
-templates = ["explore/index.html", "hooks/header_search.html", "hooks/home_explore_more.html"]
+templates = ["explore/index.html", "hooks/admin_index_card.html", "hooks/header_search.html", "hooks/home_explore_more.html"]
 models    = []
-hooks     = ["dataset.home.actions", "layout.head.css", "layout.header.menu", "layout.scripts"]
+hooks     = ["admin.dashboard.cards", "dataset.home.actions", "explore.aside", "layout.head.css", "layout.header.menu", "layout.scripts"]
 routes    = true
 
 [tool.splent.contract.frontend]
@@ -66,7 +66,7 @@ provides = {}
 consumes = {}
 csp      = {}
 bundled  = { "mustache" = "4.2.0 MIT", "webpack" = "5.112.2 MIT" }
-manifest_sha256 = "20f402541e971acba326df806fb769cf0b16562acea2f87bc252d62ee67da7e7"
+manifest_sha256 = "876a071d05e961ced12bf0b3321d941cccbb0ecc41e1e88d9ed5ab284beec1be"
 
 [tool.splent.config]
 # The header's search box, which asks /search as the reader types. A product

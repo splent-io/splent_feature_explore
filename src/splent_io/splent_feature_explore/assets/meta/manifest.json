@@ -13,9 +13,9 @@
   },
   "files": {
     "explore.bundle.js": {
-      "size": 11525,
-      "sha256": "98a02696a32fb21fff98e4671d0a1efaa9b66cfe2e2f6d4c672540a8b59c5df3",
-      "sha384": "5pzDeLAelifHO9jOuJ5AXVGRKXcqMcFwjeonAUw6vX4x5/AmnL7mXqDvEVSPs8iz"
+      "size": 14898,
+      "sha256": "b75942baf66fdb4798689ec888b6934b1d9f258bdd4070984363c9541119a271",
+      "sha384": "r4CRmKkyO0LTDI9dexHrb+P9juSRj7V51BI5TOxakt5nywFQM9KBAxEx4sowqf0s"
     },
     "explore.bundle.js.LICENSE.txt": {
       "size": 113,
