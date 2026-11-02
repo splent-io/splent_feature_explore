@@ -1,0 +1,24 @@
+{#- The tags of what the hub holds, each as large as how much it holds, and each
+    a link to Explore narrowed by it. Nothing with fewer than two: a cloud of
+    one says nothing. -#}
+{% set _tags = counts.get('tags') or [] %}
+{% if _tags | length > 1 %}
+{% set _chosen = args.getlist('tags') %}
+{% set _most = _tags | map(attribute='count') | max %}
+<section class="card explore-tag-cloud mb-3" aria-labelledby="tag-cloud-title">
+  <div class="card-body">
+    <h2 class="h6 mb-2" id="tag-cloud-title">{{ _('Tag cloud') }}</h2>
+    <ul class="explore-tag-cloud-list">
+      {% for tag in _tags | sort(attribute='value') %}
+      {% set _weight = (tag.count / _most * 4) | round(0, 'ceil') | int %}
+      <li>
+        <a class="explore-tag-weight-{{ _weight }}"
+           href="{{ url_for('explore.index', tags=tag.value) }}"
+           title="{{ tag.label or tag.value }} ({{ tag.count }})"
+           {% if tag.value in _chosen %}aria-current="true"{% endif %}>{{ tag.label or tag.value }}</a>
+      </li>
+      {% endfor %}
+    </ul>
+  </div>
+</section>
+{% endif %}

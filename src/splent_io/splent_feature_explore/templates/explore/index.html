@@ -39,6 +39,7 @@
       {{ icon('sliders-horizontal', size=16, class_='me-1') }}{{ _('Filters') }} <span data-filter-count></span>
     </button>
     <div class="collapse d-lg-block" id="filters-body">
+      {% include "explore/_tag_cloud.html" %}
       <div class="card explore-filters">
         <div class="card-body">
           <h2 class="h6 mb-3" id="filters-title">{{ _('Filters') }}</h2>

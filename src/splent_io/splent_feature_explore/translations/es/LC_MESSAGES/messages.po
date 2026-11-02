@@ -190,3 +190,6 @@ msgstr "Explorar más datasets"
 #~ msgid "Oldest first"
 #~ msgstr "Más antiguos primero"
 
+#: src/splent_io/splent_feature_explore/templates/explore/_tag_cloud.html
+msgid "Tag cloud"
+msgstr "Nube de etiquetas"

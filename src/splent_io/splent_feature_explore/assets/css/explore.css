@@ -207,3 +207,47 @@
     color: var(--hub-gray-500, #99a1b7);
     opacity: 1;
 }
+
+/* The tag cloud: each tag as large as how much the hub holds of it. */
+.explore-tag-cloud-list {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: .25rem .75rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.explore-tag-cloud-list a {
+    line-height: 1.3;
+    text-decoration: none;
+    overflow-wrap: anywhere;
+}
+
+.explore-tag-cloud-list a:hover,
+.explore-tag-cloud-list a[aria-current] {
+    text-decoration: underline;
+}
+
+.explore-tag-cloud-list a[aria-current] {
+    font-weight: 700;
+}
+
+.explore-tag-weight-1 {
+    font-size: .8125rem;
+}
+
+.explore-tag-weight-2 {
+    font-size: .9375rem;
+}
+
+.explore-tag-weight-3 {
+    font-size: 1.0625rem;
+    font-weight: 500;
+}
+
+.explore-tag-weight-4 {
+    font-size: 1.25rem;
+    font-weight: 600;
+}
