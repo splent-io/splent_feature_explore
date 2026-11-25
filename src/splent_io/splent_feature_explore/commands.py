@@ -1,5 +1,5 @@
-"""CLI commands contributed by splent_feature_explore (uvlhub's rosemary
-elasticsearch:reset and elasticsearch:reindex).
+"""CLI commands contributed by splent_feature_explore (the search index's
+reset and reindex).
 
 Exposed under the ``feature:explore`` group::
 

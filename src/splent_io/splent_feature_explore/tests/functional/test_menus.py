@@ -3,8 +3,7 @@
 The sidebar link was a layout.sidebar.top hook that drew Metronic's markup,
 which only a Metronic shell could show. explore now registers the entry and
 the shell draws it: first in the site section, for visitors and accounts
-alike. Only uvlhub composes explore, so the hook is gone with no minor that
-keeps both.
+alike. The hook is gone with no minor that keeps both.
 """
 
 import pytest

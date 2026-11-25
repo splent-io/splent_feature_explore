@@ -129,7 +129,7 @@ def test_a_type_is_one_of_the_public_sources(facets):
 
 
 def test_the_parameters_of_before_keep_their_meaning(facets):
-    """uvlhub 2.12's year, date_from, date_to and only_with_authors are the
+    """API v1's year, date_from, date_to and only_with_authors are the
     facets they meant, so an old link or client searches the same."""
     assert _parse(year="2024").choices == {"published": [2024]}
     assert _parse(date_from="2024-01-01", date_to="2024-12-31").choices == {

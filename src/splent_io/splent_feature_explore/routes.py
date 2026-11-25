@@ -40,7 +40,7 @@ def index():
 
 @explore_bp.route("/search")
 def search():
-    """The header search box's, as in uvlhub 2.12: the first results of the
+    """The header search box's, as it always was: the first results of the
     words, as {results, total} (DC-1)."""
     query = (request.args.get("q") or "").strip()[:MAX_QUERY]
     try:
@@ -90,7 +90,7 @@ def api_search():
           least and most. Each result has type, id, doi (a DOI, or null),
           pid and pid_scheme, identifier_label (DOI, or ID for an identifier
           of the hub's own), landing_path, published_at (ISO 8601) and
-          size_bytes, besides the keys of uvlhub 2.12 (title, url,
+          size_bytes, besides the keys API v1 always answered with (title, url,
           dataset_doi, filename, created_at...), and the values the features
           of the product add.
       400:

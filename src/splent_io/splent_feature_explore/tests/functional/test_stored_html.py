@@ -172,7 +172,7 @@ def _run_node(*args):
 @pytest.fixture
 def hostile(test_client, in_memory, make_user, make_dataset):
     """A published dataset whose every stored field is hostile, its
-    description the HTML uvlhub 2.12's editor stored."""
+    description HTML as an older editor stored it."""
     from splent_framework.db import db
 
     with test_client.application.app_context():

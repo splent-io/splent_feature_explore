@@ -188,7 +188,7 @@ class ExploreService:
 
     def suggestions(self, query: str) -> dict:
         """The header box's: the first results of the words, {results, total}
-        as in uvlhub 2.12 (DC-1)."""
+        as it always was (DC-1)."""
         found = self.browse(
             ExploreRequest(query=query, size=SUGGESTIONS, sorting=RELEVANCE)
         )

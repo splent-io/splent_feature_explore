@@ -368,7 +368,7 @@ def test_the_products_sources_answer_with_the_parameters_of_before(
     test_client, in_memory, make_user, make_dataset
 ):
     """The hub's datasets, found by their words: the drafts are no source's,
-    and uvlhub 2.12's year and only_with_authors still narrow them."""
+    and API v1's year and only_with_authors still narrow them."""
     with test_client.application.app_context():
         user = make_user()
         found = make_dataset(user, title="Pizza models", authors=["Ada Lovelace"])

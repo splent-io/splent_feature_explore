@@ -33,7 +33,7 @@ this is:
 - DATE (``published``): years, or ``<key>_from`` and ``<key>_to`` as ISO
   dates.
 
-The parameters of uvlhub 2.12 and of explore before keep meaning what they
+The parameters of API v1 and of explore before keep meaning what they
 meant: ``year``, ``date_from`` and ``date_to`` the publication date,
 ``only_with_authors`` the datasets that name their authors.
 

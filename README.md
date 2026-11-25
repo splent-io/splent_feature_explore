@@ -65,8 +65,8 @@ indexed, and a withdrawn dataset leaves the index with its files when
 dataset sends `dataset-withdrawn`. The authors of a document are the ones
 `DataSet.public_authors()` names, none for an anonymous dataset.
 
-A dataset's description is Markdown, or the HTML inherited from uvlhub 2.12
-(dataset 0.13.0, D21). The index matches its words, dataset's
+A dataset's description is Markdown, or the HTML stored before dataset
+0.13.0 (D21). The index matches its words, dataset's
 `description_text`, in `content`, so neither its Markdown nor its markup is
 searched for, and keeps under `description` the markup dataset renders and
 cleans, `description_html`, which the explore page draws; the answer cleans
@@ -115,7 +115,7 @@ version, and the files of that version.
 - `next` is an offset, which a `next` of the index is not.
 
 Nothing is indexed then, and `splent feature:explore reindex` and `reset`
-say there is no index. uvlhub keeps its index.
+say there is no index.
 
 An index nothing has created yet answers no result rather than a 500
 (`ignore_unavailable`), until the first document goes in or
@@ -138,7 +138,7 @@ are ISO, and a parameter left empty counts as not sent. The answer is
 counts the datasets and the files the other filters leave (the `type` a
 reader picks narrows the results after them), and `next` is where the
 following page starts (`search_after`), past the first 10000 results that
-pages reach. Each result keeps the keys uvlhub 2.12 answered with and adds
+pages reach. Each result keeps the keys API v1 has always answered with and adds
 `doi`, `pid`, `pid_scheme`, `identifier_label`, `landing_path`,
 `published_at` (ISO) and `size_bytes`. The operation is documented in
 apidocs.
@@ -153,7 +153,7 @@ DOI, are built as the search answers, at the host it is asked at. An index
 filled by 0.5.0 answers the same, without `pid` and `pid_scheme`, until
 `splent feature:explore reindex` refills it.
 
-The service is `SearchService`. `UvlhubSearchService`, its name up to
+The service is `ExploreService`. `UvlhubSearchService`, its name up to
 0.5.0, is the same class and stays registered under that name until the
 next minor (uvl's seeder asks for it).
 
@@ -178,9 +178,9 @@ that installs search gets the datasets in its box and sets
 Besides the publication type, the tags, the dates and the authors, the
 explore page and `/api/v1/search` narrow by facets: whole numbers the index
 keeps on the documents, which the features that know the files register
-(`facets.py`), so explore names none of them. In uvlhub uvl registers the
-number of UVL models of a dataset (`models`) and the feature model of each
-file, and factlabel the number of features (`features`); a hub of another
+(`facets.py`), so explore names none of them. uvl registers the number of
+UVL models of a dataset (`models`) and the feature model of each file, and
+factlabel the number of features (`features`); a hub of another
 kind registers its own, or none, and its page shows no such range. rating
 registers the votes (`likes`, `dislikes`, `net_likes`) as facets without a
 label, which only the result cards read, so explore names no votes and a
@@ -196,11 +196,11 @@ register_facet(
 ```
 
 A facet with a label is a range of the page, and the API takes its
-`<key>_min` and `<key>_max` (`features_min`, `models_max` in uvlhub, as its
-clients send them). One without a label only adds its value to the hits.
+`<key>_min` and `<key>_max` (`features_min`, `models_max` with uvl and
+factlabel). One without a label only adds its value to the hits.
 The index gets the field of each facet when it is created (`index_body`),
 and a hit on a file names its type as hubfile's registry does
-(`type_label`, "UVL model" in uvlhub). A feature that registers a facet
+(`type_label`, "UVL model" for uvl's files). A feature that registers a facet
 asks for this release or a later one; an older explore read factlabel's
 metrics itself.
 
