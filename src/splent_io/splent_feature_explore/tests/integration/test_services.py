@@ -46,10 +46,14 @@ def engine(services):
     return asked
 
 
-def test_explore_registers_its_service_under_both_names(test_app):
+def test_explore_registers_its_service_under_its_one_name(test_app):
     assert test_app.splent_services["ExploreService"] is ExploreService
-    # The name uvl's seeder asks for to reindex, up to explore 0.5.0.
-    assert test_app.splent_services["UvlhubSearchService"] is ExploreService
+    # The name it had up to 0.5.0 went once its last caller moved.
+    assert not [
+        name
+        for name, service in test_app.splent_services.items()
+        if service is ExploreService and name != "ExploreService"
+    ]
 
 
 def test_the_search_is_the_search_features_service(test_app, services):

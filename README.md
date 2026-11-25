@@ -153,9 +153,8 @@ DOI, are built as the search answers, at the host it is asked at. An index
 filled by 0.5.0 answers the same, without `pid` and `pid_scheme`, until
 `splent feature:explore reindex` refills it.
 
-The service is `ExploreService`. `UvlhubSearchService`, its name up to
-0.5.0, is the same class and stays registered under that name until the
-next minor (uvl's seeder asks for it).
+The service is `ExploreService`. Its name up to 0.5.0 is no longer
+registered: uvl's seeder asks for `ExploreService` from uvl 0.10.0.
 
 With words the results come in the order of the best match (`relevance`),
 and without them the newest first. The orders are a registry too

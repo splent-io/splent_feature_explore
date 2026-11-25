@@ -10,8 +10,6 @@ explore_bp = create_blueprint(__name__)
 
 def init_feature(app):
     register_service(app, "ExploreService", ExploreService)
-    # Its name up to 0.5.0, which uvl's seeder asks for to reindex.
-    register_service(app, "UvlhubSearchService", ExploreService)
     register_menus()
 
 
