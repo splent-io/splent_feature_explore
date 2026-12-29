@@ -52,6 +52,9 @@ The shell draws it; explore adds no sidebar hook of its own.
   without this feature. The link's text has a Spanish translation in this
   feature's own catalog.
 
+explore answers `/search` itself, so it turns off the page the search feature
+serves there (`SEARCH_PAGE = false`).
+
 The explore page extends `shell('app')`, so a product that points the
 application shell at another layout (`SPLENT_SHELL_APP`) moves it with it.
 The ORCID iD icon of its results ships with the feature, in

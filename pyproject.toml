@@ -73,6 +73,8 @@ manifest_sha256 = "2014eade3e4d9c6c05c7f95f1131a8446aaa4c3d07715a26bc01518b93ee5
 # whose header has the catalog's search (splent_feature_search), which finds
 # the datasets through the source explore registers, turns it off.
 EXPLORE_HEADER_SEARCH = true
+# explore answers /search, where the search feature would serve its own page.
+SEARCH_PAGE = false
 
 [tool.splent.config_schema]
 EXPLORE_HEADER_SEARCH = { type = "bool", bind = "derivation", help = "Whether the header carries explore's search box." }

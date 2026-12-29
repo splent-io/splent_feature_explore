@@ -14,6 +14,7 @@ from unittest.mock import patch
 
 import pytest
 from splent_framework.hooks.template_hooks import get_template_hooks
+from splent_framework.urls import has_endpoint
 
 from splent_io.splent_feature_explore.services import ExploreService
 
@@ -556,8 +557,10 @@ def test_an_administrator_builds_the_search_again(
 
     response = test_client.post("/explore/admin/reindex")
 
+    # Back to the panel, or to the search in a product without one.
+    home = "/admin" if has_endpoint("admin.dashboard") else "/explore"
     assert response.status_code == 302
-    assert "/admin" in response.headers["Location"]
+    assert home in response.headers["Location"]
     with test_client.session_transaction() as session:
         flashes = session.get("_flashes", [])
     assert ["success", "The search holds 4 documents again."] in map(list, flashes)

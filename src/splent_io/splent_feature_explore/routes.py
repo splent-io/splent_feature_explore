@@ -109,6 +109,7 @@ def admin_reindex():
     what `feature:explore reindex` does."""
     from flask import abort, flash, redirect
     from flask_babel import gettext as _
+    from splent_framework.urls import has_endpoint
 
     from splent_io.splent_feature_explore.services import SearchUnavailable
 
@@ -122,7 +123,8 @@ def admin_reindex():
         if isinstance(report, dict)
     )
     flash(_("The search holds %(n)s documents again.", n=held), "success")
-    return redirect(url_for("admin.dashboard"))
+    home = "admin.dashboard" if has_endpoint("admin.dashboard") else "explore.index"
+    return redirect(url_for(home))
 
 
 # API v2's search (api_v2.py), on this blueprint.
