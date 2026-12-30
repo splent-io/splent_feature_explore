@@ -1,25 +1,25 @@
 {
   "bomFormat": "CycloneDX",
   "specVersion": "1.5",
-  "serialNumber": "urn:uuid:354ae29a-d99f-442b-82f1-6b91ff057e46",
+  "serialNumber": "urn:uuid:97cbeba9-1b9e-400b-ad4b-daca7bbce82b",
   "version": 1,
   "metadata": {
-    "timestamp": "2026-12-29T20:19:42+00:00",
+    "timestamp": "2026-12-30T12:19:49+00:00",
     "tools": {
       "components": [
         {
           "type": "application",
           "name": "splent_cli",
-          "version": "1.85.0"
+          "version": "1.96.1"
         }
       ]
     },
     "component": {
       "type": "library",
-      "bom-ref": "pkg:pypi/splent_feature_explore@0.12.1",
+      "bom-ref": "pkg:pypi/splent_feature_explore@0.12.2",
       "name": "splent_feature_explore",
-      "version": "0.12.1",
-      "purl": "pkg:pypi/splent_feature_explore@0.12.1",
+      "version": "0.12.2",
+      "purl": "pkg:pypi/splent_feature_explore@0.12.2",
       "licenses": [
         {
           "license": {
